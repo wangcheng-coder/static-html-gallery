@@ -405,7 +405,7 @@ const COPY = {
     html: "zh-CN",
     eyebrow: "静态画廊",
     title: "好看的静态 HTML",
-    lede: "按用途筛选、搜索项目，收藏条目，按名称或收录顺序排列，切换深色背景或中英文界面。卡片可以在紧凑和舒适两种密度之间切换，也可以随机点亮当前结果里的一张。卡片最小宽度可以用滑块从 180 调到 400，选择记在本机，紧凑密度只改内边距。每张卡片可以复制自己的仓库地址。可以打乱当前结果的顺序，再按名称或收录会回到原来的排序。可以藏起归档条目，选择记在本机。打印时只留下标题和卡片，并带上仓库地址。打开过的条目留在本机，最多五条。收藏 JSON 可以再导入，未知名称会跳过，已经在名单里的不重复。可以一次清除用途、关键词和只看收藏。地址栏会记下当前筛选，复制链接就能打开同一组结果。条目与各 Markdown 页一致，卡片链到原仓库。",
+    lede: "按用途筛选、搜索项目，收藏条目，按名称或收录顺序排列，切换深色背景或中英文界面。卡片可以在紧凑和舒适两种密度之间切换，也可以随机点亮当前结果里的一张。卡片最小宽度可以用滑块从 180 调到 400，选择记在本机，紧凑密度只改内边距。每张卡片可以复制自己的仓库地址。可以打乱当前结果的顺序，再按名称或收录会回到原来的排序。可以藏起归档条目，选择记在本机。按 ? 可以打开快捷键说明。打印时只留下标题和卡片，并带上仓库地址。打开过的条目留在本机，最多五条。收藏 JSON 可以再导入，未知名称会跳过，已经在名单里的不重复。可以一次清除用途、关键词和只看收藏。地址栏会记下当前筛选，复制链接就能打开同一组结果。条目与各 Markdown 页一致，卡片链到原仓库。",
     favoritesOnly: "只看收藏",
     favoritesAll: "显示全部",
     starOn: "已收藏",
@@ -451,6 +451,17 @@ const COPY = {
     shuffleEmpty: "当前没有可以打乱的卡片。",
     hideArchived: "隐藏归档",
     showArchived: "显示归档",
+    helpToggle: "快捷键",
+    helpTitle: "快捷键",
+    helpClose: "关闭",
+    shortcuts: [
+      ["?", "打开或关闭这张表"],
+      ["↑ ↓", "在当前结果里移动"],
+      ["Enter", "打开当前卡片的仓库"],
+      ["F", "收藏或取消"],
+      ["/", "聚焦搜索"],
+      ["Esc", "关闭这张表，或取消选中"]
+    ],
     copyLink: "复制链接",
     copiedCard: function (name) { return "已复制 " + name + " 的链接"; },
     look: "先看 ",
@@ -460,7 +471,7 @@ const COPY = {
     html: "en",
     eyebrow: "Static gallery",
     title: "Static HTML gallery",
-    lede: "Filter by purpose, search projects, save favorites, sort by name or listed order, and switch the dark background or the interface language. Cards can switch between a compact density and a comfortable one, and a spotlight can pick one card from the current result. A slider sets the minimum card width from 180 to 400, and that choice stays on this browser. Compact density only changes padding. Each card can copy its own repository address. The current result can be shuffled, and sorting by name or listed order restores that sort. Archived entries can be hidden, and that choice stays on this browser. Printing leaves the title and the cards, and each card shows its repository address. Opened entries stay on this browser, up to five. A favorites JSON file can be imported again; unknown names are skipped and names already saved are not repeated. One button clears the purpose, the keyword, and the favorites-only view. The address bar keeps the current filter, so the link reopens the same result. Entries match the Markdown pages. Cards link to the original repositories.",
+    lede: "Filter by purpose, search projects, save favorites, sort by name or listed order, and switch the dark background or the interface language. Cards can switch between a compact density and a comfortable one, and a spotlight can pick one card from the current result. A slider sets the minimum card width from 180 to 400, and that choice stays on this browser. Compact density only changes padding. Each card can copy its own repository address. The current result can be shuffled, and sorting by name or listed order restores that sort. Archived entries can be hidden, and that choice stays on this browser. Press ? to open the shortcut list. Printing leaves the title and the cards, and each card shows its repository address. Opened entries stay on this browser, up to five. A favorites JSON file can be imported again; unknown names are skipped and names already saved are not repeated. One button clears the purpose, the keyword, and the favorites-only view. The address bar keeps the current filter, so the link reopens the same result. Entries match the Markdown pages. Cards link to the original repositories.",
     favoritesOnly: "Favorites",
     favoritesAll: "Show all",
     starOn: "Saved",
@@ -506,6 +517,17 @@ const COPY = {
     shuffleEmpty: "Nothing to shuffle.",
     hideArchived: "Hide archived",
     showArchived: "Show archived",
+    helpToggle: "Shortcuts",
+    helpTitle: "Shortcuts",
+    helpClose: "Close",
+    shortcuts: [
+      ["?", "Open or close this list"],
+      ["↑ ↓", "Move through the current result"],
+      ["Enter", "Open the current card's repository"],
+      ["F", "Save or remove a favorite"],
+      ["/", "Focus search"],
+      ["Esc", "Close this list, or clear the selection"]
+    ],
     copyLink: "Copy link",
     copiedCard: function (name) { return "Copied the link for " + name; },
     look: "Start with ",
@@ -1007,6 +1029,11 @@ function mount(doc) {
   const exportNote = doc.getElementById("export-note");
   const permalink = doc.getElementById("permalink");
   const kbdHint = doc.getElementById("kbd-hint");
+  const helpToggle = doc.getElementById("kbd-help-toggle");
+  const helpBox = doc.getElementById("kbd-help");
+  const helpTitle = doc.getElementById("kbd-help-title");
+  const helpList = doc.getElementById("kbd-help-list");
+  const helpClose = doc.getElementById("kbd-help-close");
   const cardSizeInput = doc.getElementById("card-size");
   const cardSizeLabel = doc.getElementById("card-size-label");
   const rootEl = doc.documentElement;
@@ -1019,6 +1046,7 @@ function mount(doc) {
   let shuffleSeed = initialShuffle();
   let shuffleEmpty = false;
   let hideArchived = initialHideArchived();
+  let helpOpen = false;
   let favoritesOnly = parsedHash.favoritesOnly;
   let favorites = [];
   let recent = [];
@@ -1168,6 +1196,24 @@ function mount(doc) {
     }
     if (kbdHint) {
       kbdHint.textContent = copy.kbd;
+    }
+    if (helpToggle) {
+      helpToggle.textContent = copy.helpToggle;
+      helpToggle.setAttribute("aria-expanded", helpOpen ? "true" : "false");
+    }
+    if (helpTitle) {
+      helpTitle.textContent = copy.helpTitle;
+    }
+    if (helpClose) {
+      helpClose.textContent = copy.helpClose;
+    }
+    if (helpBox) {
+      helpBox.hidden = !helpOpen;
+    }
+    if (helpList) {
+      helpList.innerHTML = copy.shortcuts.map(function (row) {
+        return "<li><kbd>" + escapeHtml(row[0]) + "</kbd> " + escapeHtml(row[1]) + "</li>";
+      }).join("");
     }
     if (cardSizeLabel) {
       cardSizeLabel.textContent = copy.cardSize;
@@ -1346,6 +1392,28 @@ function mount(doc) {
         if (event.preventDefault) {
           event.preventDefault();
         }
+      }
+      return;
+    }
+    if (key === "?") {
+      helpOpen = !helpOpen;
+      if (event && event.preventDefault) {
+        event.preventDefault();
+      }
+      render();
+      return;
+    }
+    if (helpOpen && key === "Escape") {
+      helpOpen = false;
+      if (event && event.preventDefault) {
+        event.preventDefault();
+      }
+      render();
+      return;
+    }
+    if (helpOpen) {
+      if (event && event.preventDefault) {
+        event.preventDefault();
       }
       return;
     }
@@ -1702,6 +1770,26 @@ function mount(doc) {
         /* 隐私模式可能拒绝写入，当前页面仍切换排序。 */
       }
       render();
+    });
+  }
+  if (helpToggle) {
+    helpToggle.addEventListener("click", function () {
+      helpOpen = !helpOpen;
+      render();
+    });
+  }
+  if (helpClose) {
+    helpClose.addEventListener("click", function () {
+      helpOpen = false;
+      render();
+    });
+  }
+  if (helpBox) {
+    helpBox.addEventListener("click", function (event) {
+      if (event && event.target === helpBox) {
+        helpOpen = false;
+        render();
+      }
     });
   }
   if (doc.addEventListener) {

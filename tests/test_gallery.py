@@ -1499,3 +1499,97 @@ if (restoredNodes["hide-archived"].getAttribute("aria-pressed") !== "true") proc
 if (restoredNodes.cards.innerHTML.includes("Gentelella 镜像维护版")) process.exit(24);
 """
     subprocess.check_call(["node", "-e", script], cwd=ROOT)
+
+
+def test_keyboard_help_overlay_blocks_other_keys():
+    html = (ROOT / "index.html").read_text(encoding="utf-8")
+    css = (ROOT / "css" / "gallery.css").read_text(encoding="utf-8")
+    assert 'id="kbd-help"' in html
+    assert 'id="kbd-help-toggle"' in html
+    assert "#kbd-help[hidden]" in css
+    assert "#kbd-help" in css[css.find("@media print"):]
+    script = r"""
+const gallery = require("./js/gallery.js");
+
+function element() {
+  const attrs = {};
+  const node = {
+    attrs, id: "", value: "", hidden: true, textContent: "", innerHTML: "", className: "", children: [], listeners: {}, focused: false,
+    setAttribute(key, value) { attrs[key] = value; },
+    getAttribute(key) { return attrs[key]; },
+    addEventListener(type, fn) { node.listeners[type] = fn; },
+    appendChild(child) { node.children.push(child); },
+    querySelectorAll() { return node.children; },
+    focus() { node.focused = true; },
+    blur() { node.focused = false; }
+  };
+  return node;
+}
+function focusedName(html) {
+  const parts = String(html).split("<article ").slice(1);
+  for (const part of parts) {
+    if (part.indexOf('class="card kbd-on"') === 0) {
+      const match = part.match(/<h2><a [^>]*>([^<]+)<\/a>/);
+      return match ? match[1] : "";
+    }
+  }
+  return "";
+}
+const landing = gallery.PROJECTS.filter((item) => item.tag === "landing");
+const ids = ["search", "filters", "cards", "empty", "count", "theme-toggle", "lang-toggle", "kbd-hint", "kbd-help", "kbd-help-toggle", "kbd-help-title", "kbd-help-list", "kbd-help-close", "eyebrow", "title", "lede", "search-label", "footer-link"];
+const nodes = {};
+ids.forEach((id) => { nodes[id] = element(); });
+nodes.search.id = "search";
+const doc = {
+  listeners: {},
+  location: { hash: "#landing" },
+  documentElement: element(),
+  defaultView: {
+    localStorage: { getItem() { return null; }, setItem() {} },
+    matchMedia() { return { matches: false }; }
+  },
+  getElementById(id) { return nodes[id]; },
+  createElement() { return element(); },
+  addEventListener(type, fn) { doc.listeners[type] = fn; }
+};
+function press(key, target) {
+  const event = { key, target: target || {}, prevented: false, preventDefault() { event.prevented = true; } };
+  doc.listeners.keydown(event);
+  return event;
+}
+gallery.mount(doc);
+if (nodes["kbd-help"].hidden !== true) process.exit(1);
+if (nodes["kbd-help-toggle"].textContent !== "快捷键") process.exit(2);
+const opened = press("?");
+if (opened.prevented !== true || nodes["kbd-help"].hidden !== false) process.exit(3);
+if (nodes["kbd-help-title"].textContent !== "快捷键") process.exit(4);
+if (nodes["kbd-help-list"].innerHTML.indexOf("打开或关闭这张表") < 0) process.exit(5);
+if (nodes["kbd-help-toggle"].getAttribute("aria-expanded") !== "true") process.exit(6);
+const blocked = press("ArrowDown");
+if (blocked.prevented !== true || focusedName(nodes.cards.innerHTML) !== "") process.exit(7);
+press("Escape");
+if (nodes["kbd-help"].hidden !== true) process.exit(8);
+press("ArrowDown");
+if (focusedName(nodes.cards.innerHTML) !== landing[0].name) process.exit(9);
+press("?");
+press("Escape");
+if (nodes["kbd-help"].hidden !== true) process.exit(10);
+if (focusedName(nodes.cards.innerHTML) !== landing[0].name) process.exit(11);
+const typed = press("?", nodes.search);
+if (typed.prevented === true || nodes["kbd-help"].hidden !== true) process.exit(12);
+nodes["kbd-help-toggle"].listeners.click();
+if (nodes["kbd-help"].hidden !== false) process.exit(13);
+nodes["kbd-help-close"].listeners.click();
+if (nodes["kbd-help"].hidden !== true) process.exit(14);
+nodes["kbd-help-toggle"].listeners.click();
+nodes["kbd-help"].listeners.click({ target: nodes["kbd-help"] });
+if (nodes["kbd-help"].hidden !== true) process.exit(15);
+nodes["kbd-help"].listeners.click({ target: {} });
+if (nodes["kbd-help"].hidden !== true) process.exit(16);
+nodes["lang-toggle"].listeners.click();
+nodes["kbd-help-toggle"].listeners.click();
+if (nodes["kbd-help-title"].textContent !== "Shortcuts") process.exit(17);
+if (nodes["kbd-help-close"].textContent !== "Close") process.exit(18);
+if (nodes["kbd-help-list"].innerHTML.indexOf("Open or close this list") < 0) process.exit(19);
+"""
+    subprocess.check_call(["node", "-e", script], cwd=ROOT)
