@@ -151,7 +151,7 @@ if (nodes.filters.children[0].textContent !== "全部") process.exit(28);
 
 def test_static_pages_load():
     html = (ROOT / "index.html").read_text(encoding="utf-8")
-    for marker in ('id="search"', 'id="filters"', 'id="theme-toggle"', 'id="lang-toggle"', 'id="favorites-toggle"', 'id="cards"', 'src="js/gallery.js"', 'href="css/gallery.css"'):
+    for marker in ('id="search"', 'id="filters"', 'id="theme-toggle"', 'id="lang-toggle"', 'id="favorites-toggle"', 'id="sort-toggle"', 'id="cards"', 'src="js/gallery.js"', 'href="css/gallery.css"'):
         assert marker in html
     assert (ROOT / "css" / "gallery.css").stat().st_size > 0
 
@@ -270,5 +270,96 @@ gallery.mount(doc2);
 if (!nodes2.cards.innerHTML.includes('data-fav="Pico" aria-pressed="true"')) process.exit(26);
 if (!nodes2.cards.innerHTML.includes('data-fav="Skeleton" aria-pressed="false"')) process.exit(27);
 if (nodes2["favorites-toggle"].getAttribute("aria-pressed") !== "false") process.exit(28);
+"""
+    subprocess.check_call(["node", "-e", script], cwd=ROOT)
+
+
+def test_sort_by_name_or_catalog_order():
+    script = r"""
+const gallery = require("./js/gallery.js");
+if (gallery.PROJECTS[0].name !== "Agency") process.exit(1);
+if (gallery.nextSort("catalog") !== "name" || gallery.nextSort("name") !== "catalog") process.exit(2);
+if (gallery.nextSort("updated") !== "name") process.exit(3);
+const catalog = gallery.sortProjects(gallery.PROJECTS, "catalog").map((item) => item.name);
+const updated = gallery.sortProjects(gallery.PROJECTS, "updated").map((item) => item.name);
+if (catalog.join("|") !== gallery.PROJECTS.map((item) => item.name).join("|")) process.exit(4);
+if (updated.join("|") !== catalog.join("|")) process.exit(5);
+if (gallery.sortProjects(null, "name").length !== 0) process.exit(6);
+const named = gallery.sortProjects(gallery.PROJECTS, "name");
+if (gallery.PROJECTS[0].name !== "Agency") process.exit(7);
+const names = named.map((item) => item.name);
+const admin = names.indexOf("AdminLTE");
+const agency = names.indexOf("Agency");
+const seconds = names.indexOf("30 seconds of CSS");
+if (admin < 0 || agency < 0 || admin > agency) process.exit(8);
+if (seconds < 0 || seconds > agency) process.exit(9);
+const again = gallery.sortProjects(named, "catalog").map((item) => item.name);
+if (again.join("|") !== names.join("|")) process.exit(10);
+
+function element() {
+  const attrs = {};
+  const node = {
+    attrs,
+    value: "",
+    hidden: true,
+    textContent: "",
+    innerHTML: "",
+    className: "",
+    children: [],
+    listeners: {},
+    setAttribute(key, value) { attrs[key] = value; },
+    getAttribute(key) { return attrs[key]; },
+    addEventListener(type, fn) { node.listeners[type] = fn; },
+    appendChild(child) { node.children.push(child); },
+    querySelectorAll() { return node.children; }
+  };
+  return node;
+}
+function firstName(html) {
+  const match = String(html).match(/<h2><a [^>]*>([^<]+)<\/a><\/h2>/);
+  return match ? match[1] : "";
+}
+const ids = ["search", "filters", "cards", "empty", "count", "theme-toggle", "lang-toggle", "favorites-toggle", "sort-toggle", "eyebrow", "title", "lede", "search-label", "footer-link"];
+function mountWith(storage) {
+  const nodes = {};
+  ids.forEach((id) => { nodes[id] = element(); });
+  const doc = {
+    location: { hash: "" },
+    documentElement: element(),
+    defaultView: {
+      localStorage: {
+        getItem(key) { return Object.prototype.hasOwnProperty.call(storage, key) ? storage[key] : null; },
+        setItem(key, value) { storage[key] = value; }
+      },
+      matchMedia() { return { matches: false }; }
+    },
+    getElementById(id) { return nodes[id]; },
+    createElement() { return element(); }
+  };
+  gallery.mount(doc);
+  return nodes;
+}
+const storage = { [gallery.SORT_KEY]: "updated" };
+const nodes = mountWith(storage);
+if (firstName(nodes.cards.innerHTML) !== "Agency") process.exit(11);
+if (nodes["sort-toggle"].textContent !== "按名称") process.exit(12);
+if (nodes["sort-toggle"].getAttribute("aria-pressed") !== "false") process.exit(13);
+nodes["sort-toggle"].listeners.click();
+if (storage[gallery.SORT_KEY] !== "name") process.exit(14);
+if (nodes["sort-toggle"].textContent !== "按收录") process.exit(15);
+if (nodes["sort-toggle"].getAttribute("aria-pressed") !== "true") process.exit(16);
+if (firstName(nodes.cards.innerHTML) !== names[0]) process.exit(17);
+if (firstName(nodes.cards.innerHTML) === "Agency") process.exit(18);
+nodes["lang-toggle"].listeners.click();
+if (nodes["sort-toggle"].textContent !== "As listed") process.exit(19);
+nodes["sort-toggle"].listeners.click();
+if (storage[gallery.SORT_KEY] !== "catalog") process.exit(20);
+if (firstName(nodes.cards.innerHTML) !== "Agency") process.exit(21);
+if (nodes["sort-toggle"].textContent !== "By name") process.exit(22);
+const restored = mountWith({ [gallery.SORT_KEY]: "name" });
+if (restored["sort-toggle"].getAttribute("aria-pressed") !== "true") process.exit(23);
+if (firstName(restored.cards.innerHTML) !== names[0]) process.exit(24);
+if (restored["sort-toggle"].textContent !== "按名称" && restored["sort-toggle"].textContent !== "按收录") process.exit(25);
+if (restored["sort-toggle"].textContent !== "按收录") process.exit(26);
 """
     subprocess.check_call(["node", "-e", script], cwd=ROOT)

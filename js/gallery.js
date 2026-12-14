@@ -400,7 +400,7 @@ const COPY = {
     html: "zh-CN",
     eyebrow: "静态画廊",
     title: "好看的静态 HTML",
-    lede: "按用途筛选、搜索项目，收藏条目，切换深色背景或中英文界面。条目与各 Markdown 页一致，卡片链到原仓库。",
+    lede: "按用途筛选、搜索项目，收藏条目，按名称或收录顺序排列，切换深色背景或中英文界面。条目与各 Markdown 页一致，卡片链到原仓库。",
     favoritesOnly: "只看收藏",
     favoritesAll: "显示全部",
     starOn: "已收藏",
@@ -408,6 +408,8 @@ const COPY = {
     emptyFavorites: "还没有收藏。",
     searchLabel: "搜索项目",
     searchPlaceholder: "搜索项目、用途或地址",
+    sortName: "按名称",
+    sortCatalog: "按收录",
     filtersLabel: "按用途筛选",
     tags: {
       all: "全部",
@@ -429,7 +431,7 @@ const COPY = {
     html: "en",
     eyebrow: "Static gallery",
     title: "Static HTML gallery",
-    lede: "Filter by purpose, search projects, save favorites, and switch the dark background or the interface language. Entries match the Markdown pages. Cards link to the original repositories.",
+    lede: "Filter by purpose, search projects, save favorites, sort by name or listed order, and switch the dark background or the interface language. Entries match the Markdown pages. Cards link to the original repositories.",
     favoritesOnly: "Favorites",
     favoritesAll: "Show all",
     starOn: "Saved",
@@ -437,6 +439,8 @@ const COPY = {
     emptyFavorites: "No favorites yet.",
     searchLabel: "Search projects",
     searchPlaceholder: "Search projects, uses, or URLs",
+    sortName: "By name",
+    sortCatalog: "As listed",
     filtersLabel: "Filter by purpose",
     tags: {
       all: "All",
@@ -542,6 +546,25 @@ function nextTheme(current) {
   return current === "dark" ? "light" : "dark";
 }
 
+const SORT_KEY = "gallery-sort";
+
+function nextSort(current) {
+  return current === "name" ? "catalog" : "name";
+}
+
+function sortProjects(projects, mode) {
+  const rows = Array.isArray(projects) ? projects.slice() : [];
+  if (mode !== "name") {
+    return rows;
+  }
+  rows.sort(function (left, right) {
+    const a = String(left && left.name || "");
+    const b = String(right && right.name || "");
+    return a.localeCompare(b, "en", { sensitivity: "base", numeric: true });
+  });
+  return rows;
+}
+
 function escapeHtml(value) {
   return String(value)
     .replace(/&/g, "&amp;")
@@ -569,10 +592,12 @@ function mount(doc) {
   const toggle = doc.getElementById("theme-toggle");
   const langToggle = doc.getElementById("lang-toggle");
   const favToggle = doc.getElementById("favorites-toggle");
+  const sortToggle = doc.getElementById("sort-toggle");
   const rootEl = doc.documentElement;
   let tag = selectedTag(doc.location && doc.location.hash);
   let query = "";
   let lang = "zh";
+  let sortMode = initialSort();
   let favoritesOnly = false;
   let favorites = [];
   try {
@@ -635,12 +660,17 @@ function mount(doc) {
 
   function render() {
     const copy = COPY[lang];
-    const shown = PROJECTS.filter(function (project) {
+    const shown = sortProjects(PROJECTS.filter(function (project) {
       if (favoritesOnly && favorites.indexOf(project.name) < 0) {
         return false;
       }
       return visible(project, query, tag);
-    });
+    }), sortMode);
+    if (sortToggle) {
+      const named = sortMode === "name";
+      sortToggle.textContent = named ? copy.sortCatalog : copy.sortName;
+      sortToggle.setAttribute("aria-pressed", named ? "true" : "false");
+    }
     if (favToggle) {
       favToggle.textContent = favoritesOnly ? copy.favoritesAll : copy.favoritesOnly;
       favToggle.setAttribute("aria-pressed", favoritesOnly ? "true" : "false");
@@ -742,6 +772,17 @@ function mount(doc) {
       render();
     });
   }
+  if (sortToggle) {
+    sortToggle.addEventListener("click", function () {
+      sortMode = nextSort(sortMode);
+      try {
+        doc.defaultView.localStorage.setItem(SORT_KEY, sortMode);
+      } catch (error) {
+        /* 隐私模式可能拒绝写入，当前页面仍切换排序。 */
+      }
+      render();
+    });
+  }
   applyTheme(initialTheme());
   applyLang(initialLang());
 
@@ -756,10 +797,22 @@ function mount(doc) {
     }
     return "zh";
   }
+
+  function initialSort() {
+    try {
+      const saved = doc.defaultView.localStorage.getItem(SORT_KEY);
+      if (saved === "name" || saved === "catalog") {
+        return saved;
+      }
+    } catch (error) {
+      /* 读不到已保存的排序时，使用收录顺序。 */
+    }
+    return "catalog";
+  }
 }
 
 if (typeof module === "object" && module.exports) {
-  module.exports = { PROJECTS: PROJECTS, TAGS: TAGS, COPY: COPY, visible: visible, selectedTag: selectedTag, nextTheme: nextTheme, nextLang: nextLang, FAVORITES_KEY: FAVORITES_KEY, parseFavorites: parseFavorites, toggleFavorite: toggleFavorite, mount: mount };
+  module.exports = { PROJECTS: PROJECTS, TAGS: TAGS, COPY: COPY, visible: visible, selectedTag: selectedTag, nextTheme: nextTheme, nextLang: nextLang, nextSort: nextSort, sortProjects: sortProjects, SORT_KEY: SORT_KEY, FAVORITES_KEY: FAVORITES_KEY, parseFavorites: parseFavorites, toggleFavorite: toggleFavorite, mount: mount };
 }
 
 if (typeof document !== "undefined") {
