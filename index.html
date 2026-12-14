@@ -11,7 +11,7 @@
     <div>
       <p class="eyebrow" id="eyebrow">静态画廊</p>
       <h1 id="title">好看的静态 HTML</h1>
-      <p class="lede" id="lede">按用途筛选、搜索项目，收藏条目，按名称或收录顺序排列，切换深色背景或中英文界面。卡片可以在紧凑和舒适两种密度之间切换，也可以随机点亮当前结果里的一张。打印时只留下标题和卡片，并带上仓库地址。可以一次清除用途、关键词和只看收藏。地址栏会记下当前筛选，复制链接就能打开同一组结果。条目与各 Markdown 页一致，卡片链到原仓库。</p>
+      <p class="lede" id="lede">按用途筛选、搜索项目，收藏条目，按名称或收录顺序排列，切换深色背景或中英文界面。卡片可以在紧凑和舒适两种密度之间切换，也可以随机点亮当前结果里的一张。打印时只留下标题和卡片，并带上仓库地址。打开过的条目留在本机，最多五条。可以一次清除用途、关键词和只看收藏。地址栏会记下当前筛选，复制链接就能打开同一组结果。条目与各 Markdown 页一致，卡片链到原仓库。</p>
     </div>
     <div class="actions">
       <button type="button" id="favorites-toggle" aria-pressed="false">只看收藏</button>
@@ -39,6 +39,10 @@
     <p id="export-note" hidden></p>
   </div>
   <p id="count" aria-live="polite"></p>
+  <section id="recent" hidden>
+    <p id="recent-label">最近看过</p>
+    <ol id="recent-list"></ol>
+  </section>
   <div id="cards"></div>
   <p id="empty" hidden>没有符合条件的项目。</p>
   <noscript>

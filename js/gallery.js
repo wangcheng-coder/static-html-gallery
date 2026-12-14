@@ -400,7 +400,7 @@ const COPY = {
     html: "zh-CN",
     eyebrow: "静态画廊",
     title: "好看的静态 HTML",
-    lede: "按用途筛选、搜索项目，收藏条目，按名称或收录顺序排列，切换深色背景或中英文界面。卡片可以在紧凑和舒适两种密度之间切换，也可以随机点亮当前结果里的一张。打印时只留下标题和卡片，并带上仓库地址。可以一次清除用途、关键词和只看收藏。地址栏会记下当前筛选，复制链接就能打开同一组结果。条目与各 Markdown 页一致，卡片链到原仓库。",
+    lede: "按用途筛选、搜索项目，收藏条目，按名称或收录顺序排列，切换深色背景或中英文界面。卡片可以在紧凑和舒适两种密度之间切换，也可以随机点亮当前结果里的一张。打印时只留下标题和卡片，并带上仓库地址。打开过的条目留在本机，最多五条。可以一次清除用途、关键词和只看收藏。地址栏会记下当前筛选，复制链接就能打开同一组结果。条目与各 Markdown 页一致，卡片链到原仓库。",
     favoritesOnly: "只看收藏",
     favoritesAll: "显示全部",
     starOn: "已收藏",
@@ -435,6 +435,7 @@ const COPY = {
     spotlightLabel: function (name) { return "正在看 " + name; },
     spotlightEmpty: "当前没有可以点亮的卡片。",
     printPage: "打印",
+    recentLabel: "最近看过",
     look: "先看 ",
     footer: "返回目录说明"
   },
@@ -442,7 +443,7 @@ const COPY = {
     html: "en",
     eyebrow: "Static gallery",
     title: "Static HTML gallery",
-    lede: "Filter by purpose, search projects, save favorites, sort by name or listed order, and switch the dark background or the interface language. Cards can switch between a compact density and a comfortable one, and a spotlight can pick one card from the current result. Printing leaves the title and the cards, and each card shows its repository address. One button clears the purpose, the keyword, and the favorites-only view. The address bar keeps the current filter, so the link reopens the same result. Entries match the Markdown pages. Cards link to the original repositories.",
+    lede: "Filter by purpose, search projects, save favorites, sort by name or listed order, and switch the dark background or the interface language. Cards can switch between a compact density and a comfortable one, and a spotlight can pick one card from the current result. Printing leaves the title and the cards, and each card shows its repository address. Opened entries stay on this browser, up to five. One button clears the purpose, the keyword, and the favorites-only view. The address bar keeps the current filter, so the link reopens the same result. Entries match the Markdown pages. Cards link to the original repositories.",
     favoritesOnly: "Favorites",
     favoritesAll: "Show all",
     starOn: "Saved",
@@ -477,6 +478,7 @@ const COPY = {
     spotlightLabel: function (name) { return "Showing " + name; },
     spotlightEmpty: "Nothing to spotlight.",
     printPage: "Print",
+    recentLabel: "Recently viewed",
     look: "Start with ",
     footer: "Back to the index"
   }
@@ -487,6 +489,8 @@ function nextLang(current) {
 }
 
 const FAVORITES_KEY = "gallery-favorites";
+const RECENT_KEY = "gallery-recent";
+const RECENT_LIMIT = 5;
 
 function parseFavorites(raw) {
   if (typeof raw !== "string" || !raw) {
@@ -516,6 +520,32 @@ function parseFavorites(raw) {
   return names;
 }
 
+function parseRecent(raw) {
+  return parseFavorites(raw).slice(0, RECENT_LIMIT);
+}
+
+function rememberRecent(names, name) {
+  const current = Array.isArray(names) ? names.filter(function (item) {
+    return typeof item === "string";
+  }) : [];
+  const known = [];
+  const seen = {};
+  current.forEach(function (item) {
+    if (seen[item]) {
+      return;
+    }
+    if (!PROJECTS.some(function (project) { return project.name === item; })) {
+      return;
+    }
+    seen[item] = true;
+    known.push(item);
+  });
+  if (!PROJECTS.some(function (project) { return project.name === name; })) {
+    return known.slice(0, RECENT_LIMIT);
+  }
+  return [name].concat(known.filter(function (item) { return item !== name; })).slice(0, RECENT_LIMIT);
+}
+
 function toggleFavorite(names, name) {
   const current = Array.isArray(names) ? names.filter(function (item) { return typeof item === "string"; }) : [];
   if (!PROJECTS.some(function (project) { return project.name === name; })) {
@@ -526,6 +556,20 @@ function toggleFavorite(names, name) {
     return current.slice(0, index).concat(current.slice(index + 1));
   }
   return current.concat([name]);
+}
+
+function openTarget(target) {
+  let node = target;
+  while (node) {
+    if (node.getAttribute) {
+      const name = node.getAttribute("data-open");
+      if (name) {
+        return name;
+      }
+    }
+    node = node.parentNode || null;
+  }
+  return "";
 }
 
 function favoriteTarget(target) {
@@ -779,6 +823,9 @@ function mount(doc) {
   const densityToggle = doc.getElementById("density-toggle");
   const spotlightButton = doc.getElementById("spotlight");
   const printButton = doc.getElementById("print-page");
+  const recentBox = doc.getElementById("recent");
+  const recentLabel = doc.getElementById("recent-label");
+  const recentList = doc.getElementById("recent-list");
   const spotlightNote = doc.getElementById("spotlight-note");
   const langToggle = doc.getElementById("lang-toggle");
   const favToggle = doc.getElementById("favorites-toggle");
@@ -799,6 +846,7 @@ function mount(doc) {
   let sortMode = parsedHash.sort || (openedWithHash ? "catalog" : initialSort());
   let favoritesOnly = parsedHash.favoritesOnly;
   let favorites = [];
+  let recent = [];
   let density = initialDensity();
   let spotlightName = "";
   let spotlightEmpty = false;
@@ -809,8 +857,10 @@ function mount(doc) {
   let exportedCount = null;
   try {
     favorites = parseFavorites(doc.defaultView.localStorage.getItem(FAVORITES_KEY));
+    recent = parseRecent(doc.defaultView.localStorage.getItem(RECENT_KEY));
   } catch (error) {
     favorites = [];
+    recent = [];
   }
 
   function setText(id, value) {
@@ -952,6 +1002,21 @@ function mount(doc) {
       button.setAttribute("aria-pressed", on ? "true" : "false");
     });
     count.textContent = copy.count(shown.length, PROJECTS.length);
+    if (recentLabel) {
+      recentLabel.textContent = copy.recentLabel;
+    }
+    if (recentBox) {
+      recentBox.hidden = recent.length === 0;
+    }
+    if (recentList) {
+      recentList.innerHTML = recent.map(function (name) {
+        const project = projectByName(name);
+        if (!project) {
+          return "";
+        }
+        return '<li><a href="' + escapeHtml(project.url) + '" data-open="' + escapeHtml(name) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(name) + "</a></li>";
+      }).join("");
+    }
     empty.hidden = shown.length !== 0;
     if (shown.length === 0 && favoritesOnly && !String(query || "").trim()) {
       empty.textContent = copy.emptyFavorites;
@@ -967,7 +1032,7 @@ function mount(doc) {
       const cardClass = "card" + (focused ? " kbd-on" : "") + (spot ? " spotlight" : "");
       return (
         '<article class="' + cardClass + '" data-card="' + shown.indexOf(project) + '">' +
-        '<div class="card-top"><h2><a href="' + escapeHtml(project.url) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(project.name) + "</a></h2>" +
+        '<div class="card-top"><h2><a href="' + escapeHtml(project.url) + '" data-open="' + escapeHtml(project.name) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(project.name) + "</a></h2>" +
         '<div class="marks"><button type="button" class="star" data-fav="' + escapeHtml(project.name) + '" aria-pressed="' + (saved ? "true" : "false") + '" aria-label="' + escapeHtml(starText + " " + project.name) + '">' + escapeHtml(starText) + "</button>" +
         '<span class="badge ' + kind + '">' + escapeHtml(project.badge) + "</span></div></div>" +
         "<p>" + escapeHtml(project.use) + "</p>" +
@@ -998,6 +1063,19 @@ function mount(doc) {
     return null;
   }
 
+  function noteOpened(name) {
+    if (!name) {
+      return;
+    }
+    recent = rememberRecent(recent, name);
+    try {
+      doc.defaultView.localStorage.setItem(RECENT_KEY, JSON.stringify(recent));
+    } catch (error) {
+      /* 隐私模式可能拒绝写入，当前页面仍显示刚打开的条目。 */
+    }
+    render();
+  }
+
   function openFocused() {
     const project = projectByName(activeName);
     const view = doc.defaultView;
@@ -1008,6 +1086,7 @@ function mount(doc) {
     if (typeof view.open === "function") {
       view.open(project.url, "_blank", "noopener");
     }
+    noteOpened(project.name);
     return project.url;
   }
 
@@ -1244,16 +1323,22 @@ function mount(doc) {
   if (cards && cards.addEventListener) {
     cards.addEventListener("click", function (event) {
       const name = favoriteTarget(event && event.target);
-      if (!name) {
+      if (name) {
+        favorites = toggleFavorite(favorites, name);
+        try {
+          doc.defaultView.localStorage.setItem(FAVORITES_KEY, JSON.stringify(favorites));
+        } catch (error) {
+          /* 隐私模式可能拒绝写入，当前页面仍切换收藏。 */
+        }
+        render();
         return;
       }
-      favorites = toggleFavorite(favorites, name);
-      try {
-        doc.defaultView.localStorage.setItem(FAVORITES_KEY, JSON.stringify(favorites));
-      } catch (error) {
-        /* 隐私模式可能拒绝写入，当前页面仍切换收藏。 */
-      }
-      render();
+      noteOpened(openTarget(event && event.target));
+    });
+  }
+  if (recentList && recentList.addEventListener) {
+    recentList.addEventListener("click", function (event) {
+      noteOpened(openTarget(event && event.target));
     });
   }
   if (favToggle) {
@@ -1317,7 +1402,7 @@ function mount(doc) {
 }
 
 if (typeof module === "object" && module.exports) {
-  module.exports = { PROJECTS: PROJECTS, TAGS: TAGS, COPY: COPY, visible: visible, selectedTag: selectedTag, parseFilterHash: parseFilterHash, buildFilterHash: buildFilterHash, filtersActive: filtersActive, shareUrl: shareUrl, focusStep: focusStep, typingInField: typingInField, favoritesExport: favoritesExport, EXPORT_NAME: EXPORT_NAME, nextTheme: nextTheme, nextLang: nextLang, nextSort: nextSort, nextDensity: nextDensity, spotlightPick: spotlightPick, printPage: printPage, sortProjects: sortProjects, SORT_KEY: SORT_KEY, DENSITY_KEY: DENSITY_KEY, FAVORITES_KEY: FAVORITES_KEY, parseFavorites: parseFavorites, toggleFavorite: toggleFavorite, mount: mount };
+  module.exports = { PROJECTS: PROJECTS, TAGS: TAGS, COPY: COPY, visible: visible, selectedTag: selectedTag, parseFilterHash: parseFilterHash, buildFilterHash: buildFilterHash, filtersActive: filtersActive, shareUrl: shareUrl, focusStep: focusStep, typingInField: typingInField, favoritesExport: favoritesExport, EXPORT_NAME: EXPORT_NAME, nextTheme: nextTheme, nextLang: nextLang, nextSort: nextSort, nextDensity: nextDensity, spotlightPick: spotlightPick, printPage: printPage, sortProjects: sortProjects, SORT_KEY: SORT_KEY, DENSITY_KEY: DENSITY_KEY, FAVORITES_KEY: FAVORITES_KEY, RECENT_KEY: RECENT_KEY, RECENT_LIMIT: RECENT_LIMIT, parseFavorites: parseFavorites, parseRecent: parseRecent, rememberRecent: rememberRecent, openTarget: openTarget, toggleFavorite: toggleFavorite, mount: mount };
 }
 
 if (typeof document !== "undefined") {

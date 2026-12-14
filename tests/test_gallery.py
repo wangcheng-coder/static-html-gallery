@@ -772,6 +772,87 @@ if (prints !== 2) process.exit(7);
     subprocess.check_call(["node", "-e", script], cwd=ROOT)
 
 
+def test_recently_viewed_stays_local():
+    html = (ROOT / "index.html").read_text(encoding="utf-8")
+    assert 'id="recent-list"' in html
+    script = r"""
+const gallery = require("./js/gallery.js");
+if (gallery.RECENT_LIMIT !== 5) process.exit(1);
+if (gallery.parseRecent("nope").length !== 0) process.exit(2);
+if (gallery.parseRecent(JSON.stringify(["Skeleton", "nope", "Skeleton"])).join(",") !== "Skeleton") process.exit(3);
+if (gallery.rememberRecent(["nope"], "missing").length !== 0) process.exit(4);
+if (gallery.rememberRecent([], "Skeleton").join(",") !== "Skeleton") process.exit(5);
+if (gallery.rememberRecent(["Skeleton"], "Pico").join(",") !== "Pico,Skeleton") process.exit(6);
+if (gallery.rememberRecent(["Pico", "Skeleton"], "Skeleton").join(",") !== "Skeleton,Pico") process.exit(7);
+const six = gallery.PROJECTS.slice(0, 6).map((item) => item.name);
+let capped = [];
+six.forEach((name) => { capped = gallery.rememberRecent(capped, name); });
+if (capped.length !== 5 || capped[0] !== six[5] || capped.indexOf(six[0]) !== -1) process.exit(8);
+
+function element() {
+  const attrs = {};
+  const node = {
+    attrs,
+    value: "",
+    hidden: true,
+    textContent: "",
+    innerHTML: "",
+    className: "",
+    children: [],
+    listeners: {},
+    setAttribute(key, value) { attrs[key] = value; },
+    getAttribute(key) { return attrs[key]; },
+    addEventListener(type, fn) { node.listeners[type] = fn; },
+    appendChild(child) { node.children.push(child); },
+    querySelectorAll() { return node.children; }
+  };
+  return node;
+}
+function target(name, attr) {
+  return {
+    getAttribute(key) { return key === attr ? name : null; },
+    parentNode: null
+  };
+}
+const ids = ["search", "filters", "cards", "empty", "count", "theme-toggle", "lang-toggle", "recent", "recent-label", "recent-list", "eyebrow", "title", "lede", "search-label", "footer-link"];
+const nodes = {};
+ids.forEach((id) => { nodes[id] = element(); });
+const storage = {};
+storage[gallery.RECENT_KEY] = JSON.stringify(["Skeleton", "missing"]);
+const doc = {
+  location: { hash: "#css" },
+  documentElement: element(),
+  defaultView: {
+    localStorage: {
+      getItem(key) { return Object.prototype.hasOwnProperty.call(storage, key) ? storage[key] : null; },
+      setItem(key, value) { storage[key] = value; }
+    },
+    matchMedia() { return { matches: false }; },
+    open() {}
+  },
+  getElementById(id) { return nodes[id]; },
+  createElement() { return element(); },
+  addEventListener() {}
+};
+gallery.mount(doc);
+if (nodes.recent.hidden !== false) process.exit(9);
+if (!nodes["recent-list"].innerHTML.includes("Skeleton")) process.exit(10);
+if (nodes["recent-list"].innerHTML.includes("missing")) process.exit(11);
+if (nodes["recent-label"].textContent !== "最近看过") process.exit(12);
+nodes.cards.listeners.click({ target: target("Pico", "data-open") });
+const stored = JSON.parse(storage[gallery.RECENT_KEY]);
+if (stored.join(",") !== "Pico,Skeleton") process.exit(13);
+if (!nodes["recent-list"].innerHTML.includes("Pico")) process.exit(14);
+nodes["recent-list"].listeners.click({ target: target("Skeleton", "data-open") });
+if (JSON.parse(storage[gallery.RECENT_KEY]).join(",") !== "Skeleton,Pico") process.exit(15);
+nodes["lang-toggle"].listeners.click();
+if (nodes["recent-label"].textContent !== "Recently viewed") process.exit(16);
+nodes.cards.listeners.click({ target: target("Bootstrap", "data-fav") });
+if (JSON.parse(storage[gallery.RECENT_KEY]).join(",") !== "Skeleton,Pico") process.exit(17);
+"""
+    subprocess.check_call(["node", "-e", script], cwd=ROOT)
+
+
 def test_static_pages_load():
     html = (ROOT / "index.html").read_text(encoding="utf-8")
     for marker in ('id="search"', 'id="filters"', 'id="theme-toggle"', 'id="lang-toggle"', 'id="favorites-toggle"', 'id="sort-toggle"', 'id="share-filter"', 'id="export-favorites"', 'id="clear-filters"', 'id="permalink"', 'id="kbd-hint"', 'id="cards"', 'src="js/gallery.js"', 'href="css/gallery.css"'):

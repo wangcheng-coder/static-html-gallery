@@ -34,7 +34,7 @@ body {
 
 a { color: var(--accent); }
 
-.top, .toolbar, #count, #cards, #empty, noscript, footer {
+.top, .toolbar, #count, #recent, #cards, #empty, noscript, footer {
   width: min(1080px, calc(100% - 32px));
   margin-left: auto;
   margin-right: auto;
@@ -123,6 +123,26 @@ h1 {
 }
 
 #count { color: var(--muted); }
+
+#recent { color: var(--muted); }
+
+#recent p { margin: 0; }
+
+#recent ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+#recent a {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 2px 10px;
+  text-decoration: none;
+}
 
 #cards {
   display: grid;
@@ -219,6 +239,7 @@ code {
 @media print {
   .actions,
   .toolbar,
+  #recent,
   noscript,
   footer,
   .star {
