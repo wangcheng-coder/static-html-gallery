@@ -400,7 +400,7 @@ const COPY = {
     html: "zh-CN",
     eyebrow: "静态画廊",
     title: "好看的静态 HTML",
-    lede: "按用途筛选、搜索项目，收藏条目，按名称或收录顺序排列，切换深色背景或中英文界面。卡片可以在紧凑和舒适两种密度之间切换，也可以随机点亮当前结果里的一张。可以一次清除用途、关键词和只看收藏。地址栏会记下当前筛选，复制链接就能打开同一组结果。条目与各 Markdown 页一致，卡片链到原仓库。",
+    lede: "按用途筛选、搜索项目，收藏条目，按名称或收录顺序排列，切换深色背景或中英文界面。卡片可以在紧凑和舒适两种密度之间切换，也可以随机点亮当前结果里的一张。打印时只留下标题和卡片，并带上仓库地址。可以一次清除用途、关键词和只看收藏。地址栏会记下当前筛选，复制链接就能打开同一组结果。条目与各 Markdown 页一致，卡片链到原仓库。",
     favoritesOnly: "只看收藏",
     favoritesAll: "显示全部",
     starOn: "已收藏",
@@ -434,6 +434,7 @@ const COPY = {
     spotlight: "随机一条",
     spotlightLabel: function (name) { return "正在看 " + name; },
     spotlightEmpty: "当前没有可以点亮的卡片。",
+    printPage: "打印",
     look: "先看 ",
     footer: "返回目录说明"
   },
@@ -441,7 +442,7 @@ const COPY = {
     html: "en",
     eyebrow: "Static gallery",
     title: "Static HTML gallery",
-    lede: "Filter by purpose, search projects, save favorites, sort by name or listed order, and switch the dark background or the interface language. Cards can switch between a compact density and a comfortable one, and a spotlight can pick one card from the current result. One button clears the purpose, the keyword, and the favorites-only view. The address bar keeps the current filter, so the link reopens the same result. Entries match the Markdown pages. Cards link to the original repositories.",
+    lede: "Filter by purpose, search projects, save favorites, sort by name or listed order, and switch the dark background or the interface language. Cards can switch between a compact density and a comfortable one, and a spotlight can pick one card from the current result. Printing leaves the title and the cards, and each card shows its repository address. One button clears the purpose, the keyword, and the favorites-only view. The address bar keeps the current filter, so the link reopens the same result. Entries match the Markdown pages. Cards link to the original repositories.",
     favoritesOnly: "Favorites",
     favoritesAll: "Show all",
     starOn: "Saved",
@@ -475,6 +476,7 @@ const COPY = {
     spotlight: "Spotlight",
     spotlightLabel: function (name) { return "Showing " + name; },
     spotlightEmpty: "Nothing to spotlight.",
+    printPage: "Print",
     look: "Start with ",
     footer: "Back to the index"
   }
@@ -710,6 +712,14 @@ function nextDensity(current) {
   return current === "compact" ? "comfortable" : "compact";
 }
 
+function printPage(view) {
+  if (view && typeof view.print === "function") {
+    view.print();
+    return true;
+  }
+  return false;
+}
+
 function spotlightPick(count, randomUnit) {
   const total = Number(count) || 0;
   if (total <= 0) {
@@ -768,6 +778,7 @@ function mount(doc) {
   const toggle = doc.getElementById("theme-toggle");
   const densityToggle = doc.getElementById("density-toggle");
   const spotlightButton = doc.getElementById("spotlight");
+  const printButton = doc.getElementById("print-page");
   const spotlightNote = doc.getElementById("spotlight-note");
   const langToggle = doc.getElementById("lang-toggle");
   const favToggle = doc.getElementById("favorites-toggle");
@@ -904,6 +915,9 @@ function mount(doc) {
     }
     if (spotlightButton) {
       spotlightButton.textContent = copy.spotlight;
+    }
+    if (printButton) {
+      printButton.textContent = copy.printPage;
     }
     if (spotlightNote) {
       if (spotlightName) {
@@ -1217,6 +1231,11 @@ function mount(doc) {
       pickSpotlight();
     });
   }
+  if (printButton) {
+    printButton.addEventListener("click", function () {
+      printPage(doc.defaultView);
+    });
+  }
   if (langToggle) {
     langToggle.addEventListener("click", function () {
       applyLang(nextLang(lang));
@@ -1298,7 +1317,7 @@ function mount(doc) {
 }
 
 if (typeof module === "object" && module.exports) {
-  module.exports = { PROJECTS: PROJECTS, TAGS: TAGS, COPY: COPY, visible: visible, selectedTag: selectedTag, parseFilterHash: parseFilterHash, buildFilterHash: buildFilterHash, filtersActive: filtersActive, shareUrl: shareUrl, focusStep: focusStep, typingInField: typingInField, favoritesExport: favoritesExport, EXPORT_NAME: EXPORT_NAME, nextTheme: nextTheme, nextLang: nextLang, nextSort: nextSort, nextDensity: nextDensity, spotlightPick: spotlightPick, sortProjects: sortProjects, SORT_KEY: SORT_KEY, DENSITY_KEY: DENSITY_KEY, FAVORITES_KEY: FAVORITES_KEY, parseFavorites: parseFavorites, toggleFavorite: toggleFavorite, mount: mount };
+  module.exports = { PROJECTS: PROJECTS, TAGS: TAGS, COPY: COPY, visible: visible, selectedTag: selectedTag, parseFilterHash: parseFilterHash, buildFilterHash: buildFilterHash, filtersActive: filtersActive, shareUrl: shareUrl, focusStep: focusStep, typingInField: typingInField, favoritesExport: favoritesExport, EXPORT_NAME: EXPORT_NAME, nextTheme: nextTheme, nextLang: nextLang, nextSort: nextSort, nextDensity: nextDensity, spotlightPick: spotlightPick, printPage: printPage, sortProjects: sortProjects, SORT_KEY: SORT_KEY, DENSITY_KEY: DENSITY_KEY, FAVORITES_KEY: FAVORITES_KEY, parseFavorites: parseFavorites, toggleFavorite: toggleFavorite, mount: mount };
 }
 
 if (typeof document !== "undefined") {

@@ -85,7 +85,7 @@ h1 {
 
 .actions { display: flex; gap: 8px; flex: none; }
 
-#filters button, #theme-toggle, #lang-toggle, #favorites-toggle, #sort-toggle, #share-filter, #export-favorites, #clear-filters, #density-toggle, #spotlight, .star {
+#filters button, #theme-toggle, #lang-toggle, #favorites-toggle, #sort-toggle, #share-filter, #export-favorites, #clear-filters, #density-toggle, #spotlight, #print-page, .star {
   border: 1px solid var(--line);
   background: transparent;
   color: var(--ink);
@@ -215,6 +215,42 @@ code {
 :root[data-density="compact"] .card h2 { font-size: 16px; }
 
 :root[data-density="compact"] .card p { margin: 4px 0 0; }
+
+@media print {
+  .actions,
+  .toolbar,
+  noscript,
+  footer,
+  .star {
+    display: none !important;
+  }
+
+  body {
+    background: #fff;
+    color: #111;
+  }
+
+  .top,
+  #cards {
+    width: auto;
+    margin: 0;
+  }
+
+  #cards { display: block; }
+
+  .card {
+    box-shadow: none;
+    break-inside: avoid;
+    page-break-inside: avoid;
+    margin: 0 0 12px;
+  }
+
+  .card h2 a::after {
+    content: " (" attr(href) ")";
+    font-size: 11px;
+    color: #333;
+  }
+}
 
 @media (max-width: 640px) {
   .top { display: block; }

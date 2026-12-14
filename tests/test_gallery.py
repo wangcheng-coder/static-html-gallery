@@ -709,6 +709,69 @@ if (nodes["spotlight-note"].textContent !== "Showing " + landing[0].name) proces
     subprocess.check_call(["node", "-e", script], cwd=ROOT)
 
 
+def test_print_css_hides_chrome_and_shows_urls():
+    css = (ROOT / "css" / "gallery.css").read_text(encoding="utf-8")
+    start = css.find("@media print")
+    assert start >= 0
+    block = css[start:]
+    assert ".toolbar" in block
+    assert "display: none" in block
+    assert "attr(href)" in block
+    assert "break-inside: avoid" in block
+    assert 'id="print-page"' in (ROOT / "index.html").read_text(encoding="utf-8")
+    script = r"""
+const gallery = require("./js/gallery.js");
+let called = 0;
+if (gallery.printPage(null) !== false) process.exit(1);
+if (gallery.printPage({}) !== false) process.exit(2);
+if (gallery.printPage({ print() { called += 1; } }) !== true || called !== 1) process.exit(3);
+
+function element() {
+  const attrs = {};
+  const node = {
+    attrs,
+    value: "",
+    hidden: true,
+    textContent: "",
+    innerHTML: "",
+    className: "",
+    children: [],
+    listeners: {},
+    setAttribute(key, value) { attrs[key] = value; },
+    getAttribute(key) { return attrs[key]; },
+    addEventListener(type, fn) { node.listeners[type] = fn; },
+    appendChild(child) { node.children.push(child); },
+    querySelectorAll() { return node.children; }
+  };
+  return node;
+}
+const ids = ["search", "filters", "cards", "empty", "count", "theme-toggle", "lang-toggle", "print-page", "eyebrow", "title", "lede", "search-label", "footer-link"];
+const nodes = {};
+ids.forEach((id) => { nodes[id] = element(); });
+let prints = 0;
+const doc = {
+  location: { hash: "" },
+  documentElement: element(),
+  defaultView: {
+    localStorage: { getItem() { return null; }, setItem() {} },
+    matchMedia() { return { matches: false }; },
+    print() { prints += 1; }
+  },
+  getElementById(id) { return nodes[id]; },
+  createElement() { return element(); }
+};
+gallery.mount(doc);
+if (nodes["print-page"].textContent !== "打印") process.exit(4);
+nodes["print-page"].listeners.click();
+if (prints !== 1) process.exit(5);
+nodes["lang-toggle"].listeners.click();
+if (nodes["print-page"].textContent !== "Print") process.exit(6);
+nodes["print-page"].listeners.click();
+if (prints !== 2) process.exit(7);
+"""
+    subprocess.check_call(["node", "-e", script], cwd=ROOT)
+
+
 def test_static_pages_load():
     html = (ROOT / "index.html").read_text(encoding="utf-8")
     for marker in ('id="search"', 'id="filters"', 'id="theme-toggle"', 'id="lang-toggle"', 'id="favorites-toggle"', 'id="sort-toggle"', 'id="share-filter"', 'id="export-favorites"', 'id="clear-filters"', 'id="permalink"', 'id="kbd-hint"', 'id="cards"', 'src="js/gallery.js"', 'href="css/gallery.css"'):
