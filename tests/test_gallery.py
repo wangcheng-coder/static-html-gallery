@@ -627,6 +627,88 @@ if (restored.doc.documentElement.getAttribute("data-density") !== "comfortable")
     subprocess.check_call(["node", "-e", script], cwd=ROOT)
 
 
+def test_spotlight_picks_one_visible_card():
+    css = (ROOT / "css" / "gallery.css").read_text(encoding="utf-8")
+    assert ".card.spotlight" in css
+    html = (ROOT / "index.html").read_text(encoding="utf-8")
+    assert 'id="spotlight"' in html
+    script = r"""
+const gallery = require("./js/gallery.js");
+if (gallery.spotlightPick(0, 0) !== -1) process.exit(1);
+if (gallery.spotlightPick(4, 0) !== 0) process.exit(2);
+if (gallery.spotlightPick(4, 0.5) !== 2) process.exit(3);
+if (gallery.spotlightPick(4, 0.99) !== 3) process.exit(4);
+if (gallery.spotlightPick(4, 1) !== 0) process.exit(5);
+if (gallery.spotlightPick(4, -0.2) !== 0) process.exit(6);
+
+function element() {
+  const attrs = {};
+  const node = {
+    attrs,
+    value: "",
+    hidden: true,
+    textContent: "",
+    innerHTML: "",
+    className: "",
+    children: [],
+    listeners: {},
+    setAttribute(key, value) { attrs[key] = value; },
+    getAttribute(key) { return attrs[key]; },
+    addEventListener(type, fn) { node.listeners[type] = fn; },
+    appendChild(child) { node.children.push(child); },
+    querySelectorAll() { return node.children; }
+  };
+  return node;
+}
+const ids = ["search", "filters", "cards", "empty", "count", "theme-toggle", "lang-toggle", "spotlight", "spotlight-note", "eyebrow", "title", "lede", "search-label", "footer-link"];
+const nodes = {};
+ids.forEach((id) => { nodes[id] = element(); });
+let unit = 0;
+const doc = {
+  location: { hash: "#landing" },
+  documentElement: element(),
+  defaultView: {
+    localStorage: { getItem() { return null; }, setItem() {} },
+    matchMedia() { return { matches: false }; },
+    randomUnit() { return unit; }
+  },
+  getElementById(id) { return nodes[id]; },
+  createElement() { return element(); }
+};
+gallery.mount(doc);
+const landing = gallery.PROJECTS.filter((item) => item.tag === "landing");
+if (nodes.spotlight.textContent !== "随机一条") process.exit(7);
+if (nodes["spotlight-note"].hidden !== true) process.exit(8);
+nodes.spotlight.listeners.click();
+if (nodes.cards.innerHTML.indexOf('class="card spotlight"') < 0) process.exit(9);
+if (!nodes.cards.innerHTML.includes(landing[0].name)) process.exit(10);
+if (nodes["spotlight-note"].textContent !== "正在看 " + landing[0].name) process.exit(11);
+unit = 0.999;
+nodes.spotlight.listeners.click();
+const last = landing[landing.length - 1].name;
+if (nodes["spotlight-note"].textContent !== "正在看 " + last) process.exit(12);
+const spotAt = nodes.cards.innerHTML.indexOf('class="card spotlight"');
+const nameAt = nodes.cards.innerHTML.indexOf(last);
+if (spotAt < 0 || nameAt < spotAt) process.exit(13);
+nodes.search.value = "没有这个项目zzz";
+nodes.search.listeners.input();
+if (nodes["spotlight-note"].hidden !== true) process.exit(14);
+nodes.spotlight.listeners.click();
+if (nodes["spotlight-note"].hidden !== false) process.exit(15);
+if (nodes["spotlight-note"].textContent !== "当前没有可以点亮的卡片。") process.exit(16);
+nodes["lang-toggle"].listeners.click();
+if (nodes.spotlight.textContent !== "Spotlight") process.exit(17);
+if (nodes["spotlight-note"].textContent !== "Nothing to spotlight.") process.exit(18);
+nodes.search.value = "";
+nodes.search.listeners.input();
+if (nodes["spotlight-note"].hidden !== true) process.exit(19);
+unit = 0;
+nodes.spotlight.listeners.click();
+if (nodes["spotlight-note"].textContent !== "Showing " + landing[0].name) process.exit(20);
+"""
+    subprocess.check_call(["node", "-e", script], cwd=ROOT)
+
+
 def test_static_pages_load():
     html = (ROOT / "index.html").read_text(encoding="utf-8")
     for marker in ('id="search"', 'id="filters"', 'id="theme-toggle"', 'id="lang-toggle"', 'id="favorites-toggle"', 'id="sort-toggle"', 'id="share-filter"', 'id="export-favorites"', 'id="clear-filters"', 'id="permalink"', 'id="kbd-hint"', 'id="cards"', 'src="js/gallery.js"', 'href="css/gallery.css"'):

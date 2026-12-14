@@ -400,7 +400,7 @@ const COPY = {
     html: "zh-CN",
     eyebrow: "静态画廊",
     title: "好看的静态 HTML",
-    lede: "按用途筛选、搜索项目，收藏条目，按名称或收录顺序排列，切换深色背景或中英文界面。卡片可以在紧凑和舒适两种密度之间切换。可以一次清除用途、关键词和只看收藏。地址栏会记下当前筛选，复制链接就能打开同一组结果。条目与各 Markdown 页一致，卡片链到原仓库。",
+    lede: "按用途筛选、搜索项目，收藏条目，按名称或收录顺序排列，切换深色背景或中英文界面。卡片可以在紧凑和舒适两种密度之间切换，也可以随机点亮当前结果里的一张。可以一次清除用途、关键词和只看收藏。地址栏会记下当前筛选，复制链接就能打开同一组结果。条目与各 Markdown 页一致，卡片链到原仓库。",
     favoritesOnly: "只看收藏",
     favoritesAll: "显示全部",
     starOn: "已收藏",
@@ -431,6 +431,9 @@ const COPY = {
     themeToLight: "浅色",
     densityToCompact: "紧凑",
     densityToComfortable: "舒适",
+    spotlight: "随机一条",
+    spotlightLabel: function (name) { return "正在看 " + name; },
+    spotlightEmpty: "当前没有可以点亮的卡片。",
     look: "先看 ",
     footer: "返回目录说明"
   },
@@ -438,7 +441,7 @@ const COPY = {
     html: "en",
     eyebrow: "Static gallery",
     title: "Static HTML gallery",
-    lede: "Filter by purpose, search projects, save favorites, sort by name or listed order, and switch the dark background or the interface language. Cards can switch between a compact density and a comfortable one. One button clears the purpose, the keyword, and the favorites-only view. The address bar keeps the current filter, so the link reopens the same result. Entries match the Markdown pages. Cards link to the original repositories.",
+    lede: "Filter by purpose, search projects, save favorites, sort by name or listed order, and switch the dark background or the interface language. Cards can switch between a compact density and a comfortable one, and a spotlight can pick one card from the current result. One button clears the purpose, the keyword, and the favorites-only view. The address bar keeps the current filter, so the link reopens the same result. Entries match the Markdown pages. Cards link to the original repositories.",
     favoritesOnly: "Favorites",
     favoritesAll: "Show all",
     starOn: "Saved",
@@ -469,6 +472,9 @@ const COPY = {
     themeToLight: "Light",
     densityToCompact: "Compact",
     densityToComfortable: "Comfortable",
+    spotlight: "Spotlight",
+    spotlightLabel: function (name) { return "Showing " + name; },
+    spotlightEmpty: "Nothing to spotlight.",
     look: "Start with ",
     footer: "Back to the index"
   }
@@ -704,6 +710,18 @@ function nextDensity(current) {
   return current === "compact" ? "comfortable" : "compact";
 }
 
+function spotlightPick(count, randomUnit) {
+  const total = Number(count) || 0;
+  if (total <= 0) {
+    return -1;
+  }
+  let unit = Number(randomUnit);
+  if (!(unit >= 0) || unit >= 1) {
+    unit = 0;
+  }
+  return Math.floor(unit * total);
+}
+
 const SORT_KEY = "gallery-sort";
 
 function nextSort(current) {
@@ -749,6 +767,8 @@ function mount(doc) {
   const count = doc.getElementById("count");
   const toggle = doc.getElementById("theme-toggle");
   const densityToggle = doc.getElementById("density-toggle");
+  const spotlightButton = doc.getElementById("spotlight");
+  const spotlightNote = doc.getElementById("spotlight-note");
   const langToggle = doc.getElementById("lang-toggle");
   const favToggle = doc.getElementById("favorites-toggle");
   const sortToggle = doc.getElementById("sort-toggle");
@@ -769,6 +789,8 @@ function mount(doc) {
   let favoritesOnly = parsedHash.favoritesOnly;
   let favorites = [];
   let density = initialDensity();
+  let spotlightName = "";
+  let spotlightEmpty = false;
   let writtenHash = null;
   let shownNames = [];
   let activeIndex = -1;
@@ -838,6 +860,12 @@ function mount(doc) {
       return visible(project, query, tag);
     }), sortMode);
     shownNames = shown.map(function (project) { return project.name; });
+    if (spotlightName && shownNames.indexOf(spotlightName) < 0) {
+      spotlightName = "";
+    }
+    if (shownNames.length > 0) {
+      spotlightEmpty = false;
+    }
     if (activeName && shownNames.indexOf(activeName) >= 0) {
       activeIndex = shownNames.indexOf(activeName);
     } else {
@@ -874,6 +902,21 @@ function mount(doc) {
       densityToggle.textContent = compact ? copy.densityToComfortable : copy.densityToCompact;
       densityToggle.setAttribute("aria-pressed", compact ? "true" : "false");
     }
+    if (spotlightButton) {
+      spotlightButton.textContent = copy.spotlight;
+    }
+    if (spotlightNote) {
+      if (spotlightName) {
+        spotlightNote.hidden = false;
+        spotlightNote.textContent = copy.spotlightLabel(spotlightName);
+      } else if (spotlightEmpty) {
+        spotlightNote.hidden = false;
+        spotlightNote.textContent = copy.spotlightEmpty;
+      } else {
+        spotlightNote.hidden = true;
+        spotlightNote.textContent = "";
+      }
+    }
     const hash = buildFilterHash({ tag: tag, query: query, favoritesOnly: favoritesOnly, sort: sortMode });
     const url = shareUrl(doc.location, { tag: tag, query: query, favoritesOnly: favoritesOnly, sort: sortMode });
     if (permalink) {
@@ -906,8 +949,10 @@ function mount(doc) {
       const saved = favorites.indexOf(project.name) >= 0;
       const starText = saved ? copy.starOn : copy.starOff;
       const focused = project.name === activeName;
+      const spot = project.name === spotlightName;
+      const cardClass = "card" + (focused ? " kbd-on" : "") + (spot ? " spotlight" : "");
       return (
-        '<article class="card' + (focused ? " kbd-on" : "") + '" data-card="' + shown.indexOf(project) + '">' +
+        '<article class="' + cardClass + '" data-card="' + shown.indexOf(project) + '">' +
         '<div class="card-top"><h2><a href="' + escapeHtml(project.url) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(project.name) + "</a></h2>" +
         '<div class="marks"><button type="button" class="star" data-fav="' + escapeHtml(project.name) + '" aria-pressed="' + (saved ? "true" : "false") + '" aria-label="' + escapeHtml(starText + " " + project.name) + '">' + escapeHtml(starText) + "</button>" +
         '<span class="badge ' + kind + '">' + escapeHtml(project.badge) + "</span></div></div>" +
@@ -1152,6 +1197,26 @@ function mount(doc) {
       render();
     });
   }
+  function pickSpotlight() {
+    const view = doc.defaultView;
+    const unit = view && typeof view.randomUnit === "function" ? view.randomUnit() : Math.random();
+    const index = spotlightPick(shownNames.length, unit);
+    if (index < 0) {
+      spotlightName = "";
+      spotlightEmpty = true;
+      render();
+      return "";
+    }
+    spotlightName = shownNames[index];
+    spotlightEmpty = false;
+    render();
+    return spotlightName;
+  }
+  if (spotlightButton) {
+    spotlightButton.addEventListener("click", function () {
+      pickSpotlight();
+    });
+  }
   if (langToggle) {
     langToggle.addEventListener("click", function () {
       applyLang(nextLang(lang));
@@ -1233,7 +1298,7 @@ function mount(doc) {
 }
 
 if (typeof module === "object" && module.exports) {
-  module.exports = { PROJECTS: PROJECTS, TAGS: TAGS, COPY: COPY, visible: visible, selectedTag: selectedTag, parseFilterHash: parseFilterHash, buildFilterHash: buildFilterHash, filtersActive: filtersActive, shareUrl: shareUrl, focusStep: focusStep, typingInField: typingInField, favoritesExport: favoritesExport, EXPORT_NAME: EXPORT_NAME, nextTheme: nextTheme, nextLang: nextLang, nextSort: nextSort, nextDensity: nextDensity, sortProjects: sortProjects, SORT_KEY: SORT_KEY, DENSITY_KEY: DENSITY_KEY, FAVORITES_KEY: FAVORITES_KEY, parseFavorites: parseFavorites, toggleFavorite: toggleFavorite, mount: mount };
+  module.exports = { PROJECTS: PROJECTS, TAGS: TAGS, COPY: COPY, visible: visible, selectedTag: selectedTag, parseFilterHash: parseFilterHash, buildFilterHash: buildFilterHash, filtersActive: filtersActive, shareUrl: shareUrl, focusStep: focusStep, typingInField: typingInField, favoritesExport: favoritesExport, EXPORT_NAME: EXPORT_NAME, nextTheme: nextTheme, nextLang: nextLang, nextSort: nextSort, nextDensity: nextDensity, spotlightPick: spotlightPick, sortProjects: sortProjects, SORT_KEY: SORT_KEY, DENSITY_KEY: DENSITY_KEY, FAVORITES_KEY: FAVORITES_KEY, parseFavorites: parseFavorites, toggleFavorite: toggleFavorite, mount: mount };
 }
 
 if (typeof document !== "undefined") {
