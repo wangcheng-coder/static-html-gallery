@@ -1195,3 +1195,78 @@ if (nodes["favorites-count"].textContent !== "2") process.exit(6);
 if (nodes["favorites-count"].getAttribute("aria-label") !== "2 favorites saved") process.exit(7);
 """
     subprocess.check_call(["node", "-e", script], cwd=ROOT)
+
+
+def test_card_size_slider_stays_local():
+    css = (ROOT / "css" / "gallery.css").read_text(encoding="utf-8")
+    html = (ROOT / "index.html").read_text(encoding="utf-8")
+    assert "--card-min" in css
+    assert "minmax(var(--card-min, 260px), 1fr)" in css
+    assert 'id="card-size"' in html
+    compact = css.split(':root[data-density="compact"] #cards', 1)[1].split("}", 1)[0]
+    assert "grid-template-columns" not in compact
+    script = r"""
+const gallery = require("./js/gallery.js");
+if (gallery.CARD_SIZE_KEY !== "gallery-card-size") process.exit(1);
+if (gallery.clampCardSize(260) !== 260) process.exit(2);
+if (gallery.clampCardSize(180) !== 180 || gallery.clampCardSize(400) !== 400) process.exit(3);
+if (gallery.clampCardSize(100) !== 180 || gallery.clampCardSize(999) !== 400) process.exit(4);
+if (gallery.clampCardSize("nope") !== 260 || gallery.clampCardSize(null) !== 180) process.exit(5);
+if (gallery.clampCardSize(265) !== 260 || gallery.clampCardSize(270) !== 280) process.exit(6);
+
+function element() {
+  const attrs = {};
+  const node = {
+    attrs, value: "", hidden: true, textContent: "", innerHTML: "", className: "", children: [], listeners: {},
+    style: { props: {}, setProperty(key, value) { node.style.props[key] = value; } },
+    setAttribute(key, value) { attrs[key] = value; },
+    getAttribute(key) { return attrs[key]; },
+    addEventListener(type, fn) { node.listeners[type] = fn; },
+    appendChild(child) { node.children.push(child); },
+    querySelectorAll() { return node.children; }
+  };
+  return node;
+}
+const ids = ["search", "filters", "cards", "empty", "count", "theme-toggle", "lang-toggle", "density-toggle", "card-size", "card-size-label", "eyebrow", "title", "lede", "search-label", "footer-link"];
+function mountWith(storage) {
+  const nodes = {};
+  ids.forEach((id) => { nodes[id] = element(); });
+  const doc = {
+    location: { hash: "" },
+    documentElement: element(),
+    defaultView: {
+      localStorage: {
+        getItem(key) { return Object.prototype.hasOwnProperty.call(storage, key) ? storage[key] : null; },
+        setItem(key, value) { storage[key] = value; }
+      },
+      matchMedia() { return { matches: false }; }
+    },
+    getElementById(id) { return nodes[id]; },
+    createElement() { return element(); }
+  };
+  gallery.mount(doc);
+  return { nodes, doc };
+}
+const fresh = mountWith({});
+if (fresh.doc.documentElement.getAttribute("data-card-size") !== "260") process.exit(7);
+if (fresh.doc.documentElement.style.props["--card-min"] !== "260px") process.exit(8);
+if (fresh.nodes["card-size"].value !== "260") process.exit(9);
+if (fresh.nodes["card-size-label"].textContent !== "卡片宽度") process.exit(10);
+fresh.nodes["card-size"].value = "320";
+fresh.nodes["card-size"].listeners.input();
+if (fresh.doc.documentElement.getAttribute("data-card-size") !== "320") process.exit(11);
+if (fresh.nodes["card-size"].getAttribute("aria-valuenow") !== "320") process.exit(12);
+fresh.nodes["density-toggle"].listeners.click();
+if (fresh.doc.documentElement.getAttribute("data-density") !== "compact") process.exit(13);
+if (fresh.doc.documentElement.getAttribute("data-card-size") !== "320") process.exit(14);
+fresh.nodes["lang-toggle"].listeners.click();
+if (fresh.nodes["card-size-label"].textContent !== "Card width") process.exit(15);
+if (fresh.doc.documentElement.getAttribute("data-card-size") !== "320") process.exit(16);
+const restored = mountWith({ [gallery.CARD_SIZE_KEY]: "400" });
+if (restored.doc.documentElement.getAttribute("data-card-size") !== "400") process.exit(17);
+if (restored.nodes["card-size"].value !== "400") process.exit(18);
+restored.nodes["card-size"].value = "50";
+restored.nodes["card-size"].listeners.input();
+if (restored.doc.documentElement.getAttribute("data-card-size") !== "180") process.exit(19);
+"""
+    subprocess.check_call(["node", "-e", script], cwd=ROOT)

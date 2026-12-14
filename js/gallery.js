@@ -400,7 +400,7 @@ const COPY = {
     html: "zh-CN",
     eyebrow: "静态画廊",
     title: "好看的静态 HTML",
-    lede: "按用途筛选、搜索项目，收藏条目，按名称或收录顺序排列，切换深色背景或中英文界面。卡片可以在紧凑和舒适两种密度之间切换，也可以随机点亮当前结果里的一张。打印时只留下标题和卡片，并带上仓库地址。打开过的条目留在本机，最多五条。收藏 JSON 可以再导入，未知名称会跳过，已经在名单里的不重复。可以一次清除用途、关键词和只看收藏。地址栏会记下当前筛选，复制链接就能打开同一组结果。条目与各 Markdown 页一致，卡片链到原仓库。",
+    lede: "按用途筛选、搜索项目，收藏条目，按名称或收录顺序排列，切换深色背景或中英文界面。卡片可以在紧凑和舒适两种密度之间切换，也可以随机点亮当前结果里的一张。卡片最小宽度可以用滑块从 180 调到 400，选择记在本机，紧凑密度只改内边距。打印时只留下标题和卡片，并带上仓库地址。打开过的条目留在本机，最多五条。收藏 JSON 可以再导入，未知名称会跳过，已经在名单里的不重复。可以一次清除用途、关键词和只看收藏。地址栏会记下当前筛选，复制链接就能打开同一组结果。条目与各 Markdown 页一致，卡片链到原仓库。",
     favoritesOnly: "只看收藏",
     favoritesAll: "显示全部",
     starOn: "已收藏",
@@ -440,6 +440,7 @@ const COPY = {
     imported: function (added, skipped) { return "已导入 " + added + " 条，跳过 " + skipped + " 条"; },
     importFailed: "无法读取收藏文件。",
     favoritesBadge: function (count) { return "已收藏 " + count + " 条"; },
+    cardSize: "卡片宽度",
     look: "先看 ",
     footer: "返回目录说明"
   },
@@ -447,7 +448,7 @@ const COPY = {
     html: "en",
     eyebrow: "Static gallery",
     title: "Static HTML gallery",
-    lede: "Filter by purpose, search projects, save favorites, sort by name or listed order, and switch the dark background or the interface language. Cards can switch between a compact density and a comfortable one, and a spotlight can pick one card from the current result. Printing leaves the title and the cards, and each card shows its repository address. Opened entries stay on this browser, up to five. A favorites JSON file can be imported again; unknown names are skipped and names already saved are not repeated. One button clears the purpose, the keyword, and the favorites-only view. The address bar keeps the current filter, so the link reopens the same result. Entries match the Markdown pages. Cards link to the original repositories.",
+    lede: "Filter by purpose, search projects, save favorites, sort by name or listed order, and switch the dark background or the interface language. Cards can switch between a compact density and a comfortable one, and a spotlight can pick one card from the current result. A slider sets the minimum card width from 180 to 400, and that choice stays on this browser. Compact density only changes padding. Printing leaves the title and the cards, and each card shows its repository address. Opened entries stay on this browser, up to five. A favorites JSON file can be imported again; unknown names are skipped and names already saved are not repeated. One button clears the purpose, the keyword, and the favorites-only view. The address bar keeps the current filter, so the link reopens the same result. Entries match the Markdown pages. Cards link to the original repositories.",
     favoritesOnly: "Favorites",
     favoritesAll: "Show all",
     starOn: "Saved",
@@ -487,6 +488,7 @@ const COPY = {
     imported: function (added, skipped) { return "Imported " + added + ", skipped " + skipped; },
     importFailed: "Could not read the favorites file.",
     favoritesBadge: function (count) { return count + " favorites saved"; },
+    cardSize: "Card width",
     look: "Start with ",
     footer: "Back to the index"
   }
@@ -827,6 +829,26 @@ function nextTheme(current) {
 }
 
 const DENSITY_KEY = "gallery-density";
+const CARD_SIZE_KEY = "gallery-card-size";
+const CARD_SIZE_MIN = 180;
+const CARD_SIZE_MAX = 400;
+const CARD_SIZE_STEP = 20;
+const CARD_SIZE_DEFAULT = 260;
+
+function clampCardSize(value) {
+  const n = Number(value);
+  if (typeof n !== "number" || n !== n) {
+    return CARD_SIZE_DEFAULT;
+  }
+  const stepped = Math.round(n / CARD_SIZE_STEP) * CARD_SIZE_STEP;
+  if (stepped < CARD_SIZE_MIN) {
+    return CARD_SIZE_MIN;
+  }
+  if (stepped > CARD_SIZE_MAX) {
+    return CARD_SIZE_MAX;
+  }
+  return stepped;
+}
 
 function nextDensity(current) {
   return current === "compact" ? "comfortable" : "compact";
@@ -917,6 +939,8 @@ function mount(doc) {
   const exportNote = doc.getElementById("export-note");
   const permalink = doc.getElementById("permalink");
   const kbdHint = doc.getElementById("kbd-hint");
+  const cardSizeInput = doc.getElementById("card-size");
+  const cardSizeLabel = doc.getElementById("card-size-label");
   const rootEl = doc.documentElement;
   const openedWithHash = String(doc.location && doc.location.hash || "").replace(/^#/, "").trim() !== "";
   const parsedHash = parseFilterHash(doc.location && doc.location.hash);
@@ -928,6 +952,7 @@ function mount(doc) {
   let favorites = [];
   let recent = [];
   let density = initialDensity();
+  let cardSize = initialCardSize();
   let spotlightName = "";
   let spotlightEmpty = false;
   let writtenHash = null;
@@ -1045,6 +1070,10 @@ function mount(doc) {
     if (kbdHint) {
       kbdHint.textContent = copy.kbd;
     }
+    if (cardSizeLabel) {
+      cardSizeLabel.textContent = copy.cardSize;
+    }
+    writeCardSize(cardSize);
     const compact = density === "compact";
     rootEl.setAttribute("data-density", compact ? "compact" : "comfortable");
     if (densityToggle) {
@@ -1415,6 +1444,17 @@ function mount(doc) {
       applyTheme(nextTheme(current));
     });
   }
+  if (cardSizeInput) {
+    cardSizeInput.addEventListener("input", function () {
+      cardSize = clampCardSize(cardSizeInput.value);
+      try {
+        doc.defaultView.localStorage.setItem(CARD_SIZE_KEY, String(cardSize));
+      } catch (error) {
+        /* 隐私模式可能拒绝写入，当前页面仍使用刚选的宽度。 */
+      }
+      render();
+    });
+  }
   if (densityToggle) {
     densityToggle.addEventListener("click", function () {
       density = nextDensity(density);
@@ -1512,6 +1552,31 @@ function mount(doc) {
     return "zh";
   }
 
+  function writeCardSize(size) {
+    const chosen = clampCardSize(size);
+    cardSize = chosen;
+    rootEl.setAttribute("data-card-size", String(chosen));
+    if (rootEl.style && typeof rootEl.style.setProperty === "function") {
+      rootEl.style.setProperty("--card-min", chosen + "px");
+    }
+    if (cardSizeInput) {
+      cardSizeInput.value = String(chosen);
+      cardSizeInput.setAttribute("aria-valuenow", String(chosen));
+    }
+  }
+
+  function initialCardSize() {
+    try {
+      const saved = doc.defaultView.localStorage.getItem(CARD_SIZE_KEY);
+      if (saved !== null && saved !== "") {
+        return clampCardSize(saved);
+      }
+    } catch (error) {
+      /* 读不到已保存的宽度时，使用 260。 */
+    }
+    return CARD_SIZE_DEFAULT;
+  }
+
   function initialDensity() {
     try {
       const saved = doc.defaultView.localStorage.getItem(DENSITY_KEY);
@@ -1538,7 +1603,7 @@ function mount(doc) {
 }
 
 if (typeof module === "object" && module.exports) {
-  module.exports = { PROJECTS: PROJECTS, TAGS: TAGS, COPY: COPY, visible: visible, selectedTag: selectedTag, parseFilterHash: parseFilterHash, buildFilterHash: buildFilterHash, filtersActive: filtersActive, shareUrl: shareUrl, focusStep: focusStep, typingInField: typingInField, favoritesCount: favoritesCount, favoritesExport: favoritesExport, favoritesImport: favoritesImport, EXPORT_NAME: EXPORT_NAME, nextTheme: nextTheme, nextLang: nextLang, nextSort: nextSort, nextDensity: nextDensity, spotlightPick: spotlightPick, printPage: printPage, sortProjects: sortProjects, SORT_KEY: SORT_KEY, DENSITY_KEY: DENSITY_KEY, FAVORITES_KEY: FAVORITES_KEY, RECENT_KEY: RECENT_KEY, RECENT_LIMIT: RECENT_LIMIT, parseFavorites: parseFavorites, parseRecent: parseRecent, rememberRecent: rememberRecent, openTarget: openTarget, toggleFavorite: toggleFavorite, mount: mount };
+  module.exports = { PROJECTS: PROJECTS, TAGS: TAGS, COPY: COPY, visible: visible, selectedTag: selectedTag, parseFilterHash: parseFilterHash, buildFilterHash: buildFilterHash, filtersActive: filtersActive, shareUrl: shareUrl, focusStep: focusStep, typingInField: typingInField, favoritesCount: favoritesCount, favoritesExport: favoritesExport, favoritesImport: favoritesImport, EXPORT_NAME: EXPORT_NAME, nextTheme: nextTheme, nextLang: nextLang, nextSort: nextSort, nextDensity: nextDensity, spotlightPick: spotlightPick, printPage: printPage, sortProjects: sortProjects, SORT_KEY: SORT_KEY, DENSITY_KEY: DENSITY_KEY, CARD_SIZE_KEY: CARD_SIZE_KEY, CARD_SIZE_MIN: CARD_SIZE_MIN, CARD_SIZE_MAX: CARD_SIZE_MAX, CARD_SIZE_DEFAULT: CARD_SIZE_DEFAULT, clampCardSize: clampCardSize, FAVORITES_KEY: FAVORITES_KEY, RECENT_KEY: RECENT_KEY, RECENT_LIMIT: RECENT_LIMIT, parseFavorites: parseFavorites, parseRecent: parseRecent, rememberRecent: rememberRecent, openTarget: openTarget, toggleFavorite: toggleFavorite, mount: mount };
 }
 
 if (typeof document !== "undefined") {

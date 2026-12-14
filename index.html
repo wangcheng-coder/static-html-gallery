@@ -11,7 +11,7 @@
     <div>
       <p class="eyebrow" id="eyebrow">静态画廊</p>
       <h1 id="title">好看的静态 HTML</h1>
-      <p class="lede" id="lede">按用途筛选、搜索项目，收藏条目，按名称或收录顺序排列，切换深色背景或中英文界面。卡片可以在紧凑和舒适两种密度之间切换，也可以随机点亮当前结果里的一张。打印时只留下标题和卡片，并带上仓库地址。打开过的条目留在本机，最多五条。收藏 JSON 可以再导入，未知名称会跳过，已经在名单里的不重复。可以一次清除用途、关键词和只看收藏。地址栏会记下当前筛选，复制链接就能打开同一组结果。条目与各 Markdown 页一致，卡片链到原仓库。</p>
+      <p class="lede" id="lede">按用途筛选、搜索项目，收藏条目，按名称或收录顺序排列，切换深色背景或中英文界面。卡片可以在紧凑和舒适两种密度之间切换，也可以随机点亮当前结果里的一张。卡片最小宽度可以用滑块从 180 调到 400，选择记在本机，紧凑密度只改内边距。打印时只留下标题和卡片，并带上仓库地址。打开过的条目留在本机，最多五条。收藏 JSON 可以再导入，未知名称会跳过，已经在名单里的不重复。可以一次清除用途、关键词和只看收藏。地址栏会记下当前筛选，复制链接就能打开同一组结果。条目与各 Markdown 页一致，卡片链到原仓库。</p>
     </div>
     <div class="actions">
       <button type="button" id="favorites-toggle" aria-pressed="false">只看收藏</button>
@@ -35,6 +35,10 @@
     <input id="import-file" type="file" accept="application/json,.json" hidden>
     <div id="filters" role="group" aria-label="按用途筛选"></div>
     <button type="button" id="clear-filters" disabled aria-disabled="true">清除筛选</button>
+    <label class="card-size">
+      <span id="card-size-label">卡片宽度</span>
+      <input id="card-size" type="range" min="180" max="400" step="20" value="260" aria-valuemin="180" aria-valuemax="400" aria-valuenow="260">
+    </label>
     <p id="permalink" class="permalink">#</p>
     <p id="kbd-hint" class="kbd-hint">方向键移动，回车打开，F 收藏，/ 搜索</p>
     <p id="spotlight-note" hidden></p>
