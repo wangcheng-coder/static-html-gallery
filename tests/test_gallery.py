@@ -244,9 +244,123 @@ if (nodes.permalink.textContent.indexOf("tag=css") !== 1 && nodes.permalink.text
     subprocess.check_call(["node", "-e", script], cwd=ROOT)
 
 
+def test_keyboard_moves_between_visible_cards():
+    script = r"""
+const gallery = require("./js/gallery.js");
+if (gallery.focusStep(-1, 1, 3) !== 0) process.exit(1);
+if (gallery.focusStep(-1, -1, 3) !== 2) process.exit(2);
+if (gallery.focusStep(2, 1, 3) !== 0) process.exit(3);
+if (gallery.focusStep(0, -1, 3) !== 2) process.exit(4);
+if (gallery.focusStep(1, 1, 0) !== -1) process.exit(5);
+if (gallery.typingInField({ id: "search" }) !== true) process.exit(6);
+if (gallery.typingInField({ tagName: "TEXTAREA" }) !== true) process.exit(7);
+if (gallery.typingInField({ id: "cards" }) !== false) process.exit(8);
+
+function element() {
+  const attrs = {};
+  const node = {
+    attrs,
+    id: "",
+    value: "",
+    hidden: true,
+    textContent: "",
+    innerHTML: "",
+    className: "",
+    children: [],
+    listeners: {},
+    focused: false,
+    setAttribute(key, value) { attrs[key] = value; },
+    getAttribute(key) { return attrs[key]; },
+    addEventListener(type, fn) { node.listeners[type] = fn; },
+    appendChild(child) { node.children.push(child); },
+    querySelectorAll() { return node.children; },
+    focus() { node.focused = true; },
+    blur() { node.focused = false; }
+  };
+  return node;
+}
+function focusedName(html) {
+  const parts = String(html).split("<article ").slice(1);
+  for (const part of parts) {
+    if (part.indexOf('class="card kbd-on"') === 0) {
+      const match = part.match(/<h2><a [^>]*>([^<]+)<\/a>/);
+      return match ? match[1] : "";
+    }
+  }
+  return "";
+}
+const landing = gallery.PROJECTS.filter((item) => item.tag === "landing");
+const first = landing[0].name;
+const second = landing[1].name;
+const last = landing[landing.length - 1];
+const ids = ["search", "filters", "cards", "empty", "count", "theme-toggle", "lang-toggle", "favorites-toggle", "sort-toggle", "share-filter", "share-note", "permalink", "kbd-hint", "eyebrow", "title", "lede", "search-label", "footer-link"];
+const nodes = {};
+ids.forEach((id) => { nodes[id] = element(); });
+nodes.search.id = "search";
+const storage = {};
+const opened = [];
+const doc = {
+  listeners: {},
+  location: { hash: "#landing" },
+  documentElement: element(),
+  defaultView: {
+    localStorage: {
+      getItem(key) { return Object.prototype.hasOwnProperty.call(storage, key) ? storage[key] : null; },
+      setItem(key, value) { storage[key] = value; }
+    },
+    matchMedia() { return { matches: false }; },
+    open(url) { opened.push(url); }
+  },
+  getElementById(id) { return nodes[id]; },
+  createElement() { return element(); },
+  addEventListener(type, fn) { doc.listeners[type] = fn; }
+};
+function press(key, target, extra) {
+  const event = Object.assign({ key, target: target || {}, prevented: false, preventDefault() { event.prevented = true; } }, extra || {});
+  doc.listeners.keydown(event);
+  return event;
+}
+gallery.mount(doc);
+if (nodes["kbd-hint"].textContent !== "方向键移动，回车打开，F 收藏，/ 搜索") process.exit(9);
+if (focusedName(nodes.cards.innerHTML) !== "") process.exit(10);
+press("f");
+if (storage[gallery.FAVORITES_KEY]) process.exit(11);
+press("ArrowDown");
+if (focusedName(nodes.cards.innerHTML) !== first) process.exit(12);
+press("f", {}, { ctrlKey: true });
+if (storage[gallery.FAVORITES_KEY]) process.exit(13);
+press("ArrowDown");
+if (focusedName(nodes.cards.innerHTML) !== second) process.exit(14);
+press("ArrowUp");
+if (focusedName(nodes.cards.innerHTML) !== first) process.exit(15);
+press("ArrowUp");
+if (focusedName(nodes.cards.innerHTML) !== last.name) process.exit(16);
+const entered = press("Enter");
+if (doc.defaultView.opened !== last.url) process.exit(17);
+if (opened[0] !== last.url) process.exit(18);
+press("f");
+const saved = JSON.parse(storage[gallery.FAVORITES_KEY]);
+if (saved.length !== 1 || saved[0] !== last.name) process.exit(19);
+if (!nodes.cards.innerHTML.includes('data-fav="' + last.name + '" aria-pressed="true"')) process.exit(20);
+press("Escape");
+if (focusedName(nodes.cards.innerHTML) !== "") process.exit(21);
+const slash = press("/");
+if (slash.prevented !== true || nodes.search.focused !== true) process.exit(22);
+const typed = press("ArrowDown", nodes.search);
+if (typed.prevented === true) process.exit(23);
+if (focusedName(nodes.cards.innerHTML) !== "") process.exit(24);
+const blur = press("Escape", nodes.search);
+if (blur.prevented !== true || nodes.search.focused !== false) process.exit(25);
+nodes["lang-toggle"].listeners.click();
+if (nodes["kbd-hint"].textContent !== "Arrow keys move, Enter opens, F saves, / searches") process.exit(26);
+if (entered.prevented === true) process.exit(27);
+"""
+    subprocess.check_call(["node", "-e", script], cwd=ROOT)
+
+
 def test_static_pages_load():
     html = (ROOT / "index.html").read_text(encoding="utf-8")
-    for marker in ('id="search"', 'id="filters"', 'id="theme-toggle"', 'id="lang-toggle"', 'id="favorites-toggle"', 'id="sort-toggle"', 'id="share-filter"', 'id="permalink"', 'id="cards"', 'src="js/gallery.js"', 'href="css/gallery.css"'):
+    for marker in ('id="search"', 'id="filters"', 'id="theme-toggle"', 'id="lang-toggle"', 'id="favorites-toggle"', 'id="sort-toggle"', 'id="share-filter"', 'id="permalink"', 'id="kbd-hint"', 'id="cards"', 'src="js/gallery.js"', 'href="css/gallery.css"'):
         assert marker in html
     assert (ROOT / "css" / "gallery.css").stat().st_size > 0
 

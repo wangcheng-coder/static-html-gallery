@@ -423,6 +423,7 @@ const COPY = {
     count: function (shown, total) { return "显示 " + shown + " / " + total; },
     empty: "没有符合条件的项目。",
     share: "复制筛选链接",
+    kbd: "方向键移动，回车打开，F 收藏，/ 搜索",
     themeToDark: "深色",
     themeToLight: "浅色",
     look: "先看 ",
@@ -455,6 +456,7 @@ const COPY = {
     count: function (shown, total) { return "Showing " + shown + " / " + total; },
     empty: "No projects match.",
     share: "Copy filter link",
+    kbd: "Arrow keys move, Enter opens, F saves, / searches",
     themeToDark: "Dark",
     themeToLight: "Light",
     look: "Start with ",
@@ -613,6 +615,40 @@ function selectedTag(hash) {
   return parseFilterHash(hash).tag;
 }
 
+function focusStep(current, delta, count) {
+  const total = Number(count) || 0;
+  if (total <= 0) {
+    return -1;
+  }
+  const step = delta < 0 ? -1 : 1;
+  if (typeof current !== "number" || current < 0 || current >= total) {
+    return step < 0 ? total - 1 : 0;
+  }
+  return (current + step + total) % total;
+}
+
+function fieldId(target) {
+  if (!target) {
+    return "";
+  }
+  if (target.id) {
+    return String(target.id);
+  }
+  if (target.getAttribute) {
+    return String(target.getAttribute("id") || "");
+  }
+  return "";
+}
+
+function typingInField(target) {
+  const id = fieldId(target);
+  if (id === "search") {
+    return true;
+  }
+  const tagName = target && target.tagName ? String(target.tagName).toLowerCase() : "";
+  return tagName === "input" || tagName === "textarea" || !!(target && target.isContentEditable);
+}
+
 function nextTheme(current) {
   return current === "dark" ? "light" : "dark";
 }
@@ -667,6 +703,7 @@ function mount(doc) {
   const shareButton = doc.getElementById("share-filter");
   const shareNote = doc.getElementById("share-note");
   const permalink = doc.getElementById("permalink");
+  const kbdHint = doc.getElementById("kbd-hint");
   const rootEl = doc.documentElement;
   const openedWithHash = String(doc.location && doc.location.hash || "").replace(/^#/, "").trim() !== "";
   const parsedHash = parseFilterHash(doc.location && doc.location.hash);
@@ -677,6 +714,9 @@ function mount(doc) {
   let favoritesOnly = parsedHash.favoritesOnly;
   let favorites = [];
   let writtenHash = null;
+  let shownNames = [];
+  let activeIndex = -1;
+  let activeName = "";
   try {
     favorites = parseFavorites(doc.defaultView.localStorage.getItem(FAVORITES_KEY));
   } catch (error) {
@@ -740,6 +780,13 @@ function mount(doc) {
       }
       return visible(project, query, tag);
     }), sortMode);
+    shownNames = shown.map(function (project) { return project.name; });
+    if (activeName && shownNames.indexOf(activeName) >= 0) {
+      activeIndex = shownNames.indexOf(activeName);
+    } else {
+      activeIndex = -1;
+      activeName = "";
+    }
     if (sortToggle) {
       const named = sortMode === "name";
       sortToggle.textContent = named ? copy.sortCatalog : copy.sortName;
@@ -747,6 +794,9 @@ function mount(doc) {
     }
     if (shareButton) {
       shareButton.textContent = copy.share;
+    }
+    if (kbdHint) {
+      kbdHint.textContent = copy.kbd;
     }
     const hash = buildFilterHash({ tag: tag, query: query, favoritesOnly: favoritesOnly, sort: sortMode });
     const url = shareUrl(doc.location, { tag: tag, query: query, favoritesOnly: favoritesOnly, sort: sortMode });
@@ -779,8 +829,9 @@ function mount(doc) {
       const kind = BADGE_CLASS[project.badge] || "template";
       const saved = favorites.indexOf(project.name) >= 0;
       const starText = saved ? copy.starOn : copy.starOff;
+      const focused = project.name === activeName;
       return (
-        '<article class="card">' +
+        '<article class="card' + (focused ? " kbd-on" : "") + '" data-card="' + shown.indexOf(project) + '">' +
         '<div class="card-top"><h2><a href="' + escapeHtml(project.url) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(project.name) + "</a></h2>" +
         '<div class="marks"><button type="button" class="star" data-fav="' + escapeHtml(project.name) + '" aria-pressed="' + (saved ? "true" : "false") + '" aria-label="' + escapeHtml(starText + " " + project.name) + '">' + escapeHtml(starText) + "</button>" +
         '<span class="badge ' + kind + '">' + escapeHtml(project.badge) + "</span></div></div>" +
@@ -789,6 +840,98 @@ function mount(doc) {
         "</article>"
       );
     }).join("");
+    if (cards && cards.querySelector && activeIndex >= 0) {
+      const current = cards.querySelector('[data-card="' + activeIndex + '"]');
+      if (current && current.focus) {
+        current.focus();
+      }
+    }
+  }
+
+  function moveActive(delta) {
+    activeIndex = focusStep(activeIndex, delta, shownNames.length);
+    activeName = activeIndex >= 0 ? shownNames[activeIndex] : "";
+    render();
+  }
+
+  function projectByName(name) {
+    for (let i = 0; i < PROJECTS.length; i += 1) {
+      if (PROJECTS[i].name === name) {
+        return PROJECTS[i];
+      }
+    }
+    return null;
+  }
+
+  function openFocused() {
+    const project = projectByName(activeName);
+    const view = doc.defaultView;
+    if (!project || !view) {
+      return "";
+    }
+    view.opened = project.url;
+    if (typeof view.open === "function") {
+      view.open(project.url, "_blank", "noopener");
+    }
+    return project.url;
+  }
+
+  function favoriteFocused() {
+    if (!activeName) {
+      return;
+    }
+    favorites = toggleFavorite(favorites, activeName);
+    try {
+      doc.defaultView.localStorage.setItem(FAVORITES_KEY, JSON.stringify(favorites));
+    } catch (error) {
+      /* 隐私模式可能拒绝写入，当前页面仍切换收藏。 */
+    }
+    render();
+  }
+
+  function onKey(event) {
+    const key = event && event.key ? event.key : "";
+    if (event && (event.ctrlKey || event.metaKey || event.altKey)) {
+      return;
+    }
+    if (typingInField(event && event.target)) {
+      if (key === "Escape" && search && search.blur) {
+        search.blur();
+        if (event.preventDefault) {
+          event.preventDefault();
+        }
+      }
+      return;
+    }
+    if (key === "/") {
+      if (search && search.focus) {
+        search.focus();
+      }
+      if (event && event.preventDefault) {
+        event.preventDefault();
+      }
+      return;
+    }
+    if (key === "ArrowDown" || key === "ArrowUp") {
+      moveActive(key === "ArrowDown" ? 1 : -1);
+      if (event && event.preventDefault) {
+        event.preventDefault();
+      }
+      return;
+    }
+    if (key === "Enter") {
+      openFocused();
+      return;
+    }
+    if (key === "f" || key === "F") {
+      favoriteFocused();
+      return;
+    }
+    if (key === "Escape") {
+      activeName = "";
+      activeIndex = -1;
+      render();
+    }
   }
 
   function syncHash(hash) {
@@ -913,6 +1056,9 @@ function mount(doc) {
       render();
     });
   }
+  if (doc.addEventListener) {
+    doc.addEventListener("keydown", onKey);
+  }
   applyTheme(initialTheme());
   applyLang(initialLang());
 
@@ -942,7 +1088,7 @@ function mount(doc) {
 }
 
 if (typeof module === "object" && module.exports) {
-  module.exports = { PROJECTS: PROJECTS, TAGS: TAGS, COPY: COPY, visible: visible, selectedTag: selectedTag, parseFilterHash: parseFilterHash, buildFilterHash: buildFilterHash, shareUrl: shareUrl, nextTheme: nextTheme, nextLang: nextLang, nextSort: nextSort, sortProjects: sortProjects, SORT_KEY: SORT_KEY, FAVORITES_KEY: FAVORITES_KEY, parseFavorites: parseFavorites, toggleFavorite: toggleFavorite, mount: mount };
+  module.exports = { PROJECTS: PROJECTS, TAGS: TAGS, COPY: COPY, visible: visible, selectedTag: selectedTag, parseFilterHash: parseFilterHash, buildFilterHash: buildFilterHash, shareUrl: shareUrl, focusStep: focusStep, typingInField: typingInField, nextTheme: nextTheme, nextLang: nextLang, nextSort: nextSort, sortProjects: sortProjects, SORT_KEY: SORT_KEY, FAVORITES_KEY: FAVORITES_KEY, parseFavorites: parseFavorites, toggleFavorite: toggleFavorite, mount: mount };
 }
 
 if (typeof document !== "undefined") {
