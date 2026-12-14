@@ -11,7 +11,7 @@
     <div>
       <p class="eyebrow" id="eyebrow">静态画廊</p>
       <h1 id="title">好看的静态 HTML</h1>
-      <p class="lede" id="lede">按用途筛选、搜索项目，收藏条目，按名称或收录顺序排列，切换深色背景或中英文界面。条目与各 Markdown 页一致，卡片链到原仓库。</p>
+      <p class="lede" id="lede">按用途筛选、搜索项目，收藏条目，按名称或收录顺序排列，切换深色背景或中英文界面。地址栏会记下当前筛选，复制链接就能打开同一组结果。条目与各 Markdown 页一致，卡片链到原仓库。</p>
     </div>
     <div class="actions">
       <button type="button" id="favorites-toggle" aria-pressed="false">只看收藏</button>
@@ -25,7 +25,10 @@
       <input id="search" type="search" placeholder="搜索项目、用途或地址" autocomplete="off">
     </label>
     <button type="button" id="sort-toggle" aria-pressed="false">按名称</button>
+    <button type="button" id="share-filter">复制筛选链接</button>
     <div id="filters" role="group" aria-label="按用途筛选"></div>
+    <p id="permalink" class="permalink">#</p>
+    <p id="share-note" hidden></p>
   </div>
   <p id="count" aria-live="polite"></p>
   <div id="cards"></div>

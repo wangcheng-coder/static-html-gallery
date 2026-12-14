@@ -149,9 +149,104 @@ if (nodes.filters.children[0].textContent !== "全部") process.exit(28);
     subprocess.check_call(["node", "-e", script], cwd=ROOT)
 
 
+def test_shareable_filter_hash():
+    script = r"""
+const gallery = require("./js/gallery.js");
+const parsed = gallery.parseFilterHash("#tag=css&q=Pico&fav=1&sort=name");
+if (parsed.tag !== "css" || parsed.query !== "Pico" || parsed.favoritesOnly !== true || parsed.sort !== "name") process.exit(1);
+if (gallery.selectedTag("#admin") !== "admin") process.exit(2);
+if (gallery.selectedTag("#missing") !== "all") process.exit(3);
+if (gallery.selectedTag("#tag=motion") !== "motion") process.exit(4);
+if (gallery.selectedTag("#tag=nope&q=x") !== "all") process.exit(5);
+if (gallery.buildFilterHash({ tag: "all", query: "  ", favoritesOnly: false, sort: "" }) !== "") process.exit(6);
+const built = gallery.buildFilterHash({ tag: "admin", query: "a&b", favoritesOnly: true, sort: "name" });
+const again = gallery.parseFilterHash(built);
+if (again.tag !== "admin" || again.query !== "a&b" || again.favoritesOnly !== true || again.sort !== "name") process.exit(7);
+const shared = gallery.shareUrl(
+  { href: "https://example.com/index.html#old" },
+  { tag: "css", query: "Pico", favoritesOnly: false, sort: "catalog" }
+);
+if (shared !== "https://example.com/index.html#tag=css&q=Pico&sort=catalog") process.exit(8);
+
+function element() {
+  const attrs = {};
+  const node = {
+    attrs,
+    value: "",
+    hidden: true,
+    textContent: "",
+    innerHTML: "",
+    className: "",
+    children: [],
+    listeners: {},
+    setAttribute(key, value) { attrs[key] = value; },
+    getAttribute(key) { return attrs[key]; },
+    addEventListener(type, fn) { node.listeners[type] = fn; },
+    appendChild(child) { node.children.push(child); },
+    querySelectorAll() { return node.children; }
+  };
+  return node;
+}
+function firstName(html) {
+  const match = String(html).match(/<h2><a [^>]*>([^<]+)<\/a><\/h2>/);
+  return match ? match[1] : "";
+}
+const ids = ["search", "filters", "cards", "empty", "count", "theme-toggle", "lang-toggle", "favorites-toggle", "sort-toggle", "share-filter", "share-note", "permalink", "eyebrow", "title", "lede", "search-label", "footer-link"];
+const storage = {};
+storage[gallery.SORT_KEY] = "name";
+storage[gallery.FAVORITES_KEY] = JSON.stringify(["Skeleton"]);
+const replaced = [];
+const nodes = {};
+ids.forEach((id) => { nodes[id] = element(); });
+const doc = {
+  location: {
+    hash: "#tag=css&fav=1",
+    href: "https://example.com/gallery/index.html#tag=css&fav=1",
+    origin: "https://example.com",
+    pathname: "/gallery/index.html"
+  },
+  documentElement: element(),
+  defaultView: {
+    localStorage: {
+      getItem(key) { return Object.prototype.hasOwnProperty.call(storage, key) ? storage[key] : null; },
+      setItem(key, value) { storage[key] = value; }
+    },
+    matchMedia() { return { matches: false }; },
+    history: {
+      replaceState(_state, _title, url) { replaced.push(url); }
+    },
+    navigator: { clipboard: { writeText(value) { storage.copied = value; } } }
+  },
+  getElementById(id) { return nodes[id]; },
+  createElement() { return element(); }
+};
+gallery.mount(doc);
+if (nodes.search.value !== "") process.exit(9);
+if (firstName(nodes.cards.innerHTML) !== "Skeleton") process.exit(10);
+if (nodes.cards.innerHTML.includes("Pico")) process.exit(11);
+if (nodes["favorites-toggle"].getAttribute("aria-pressed") !== "true") process.exit(12);
+if (nodes["sort-toggle"].getAttribute("aria-pressed") !== "false") process.exit(13);
+if (replaced.length !== 1 || replaced[0] !== "https://example.com/gallery/index.html#tag=css&fav=1&sort=catalog") process.exit(14);
+if (nodes.permalink.textContent !== "#tag=css&fav=1&sort=catalog") process.exit(15);
+if (nodes["share-filter"].textContent !== "复制筛选链接") process.exit(16);
+nodes["share-filter"].listeners.click();
+if (storage.copied !== "https://example.com/gallery/index.html#tag=css&fav=1&sort=catalog") process.exit(17);
+if (nodes["share-note"].hidden !== false) process.exit(18);
+if (nodes["share-note"].textContent !== storage.copied) process.exit(19);
+nodes.search.value = "没有这个项目zzz";
+nodes.search.listeners.input();
+if (nodes.empty.hidden !== false) process.exit(20);
+if (replaced[replaced.length - 1] !== "https://example.com/gallery/index.html#tag=css&q=%E6%B2%A1%E6%9C%89%E8%BF%99%E4%B8%AA%E9%A1%B9%E7%9B%AEzzz&fav=1&sort=catalog") process.exit(21);
+nodes["lang-toggle"].listeners.click();
+if (nodes["share-filter"].textContent !== "Copy filter link") process.exit(22);
+if (nodes.permalink.textContent.indexOf("tag=css") !== 1 && nodes.permalink.textContent.indexOf("#tag=css") !== 0) process.exit(23);
+"""
+    subprocess.check_call(["node", "-e", script], cwd=ROOT)
+
+
 def test_static_pages_load():
     html = (ROOT / "index.html").read_text(encoding="utf-8")
-    for marker in ('id="search"', 'id="filters"', 'id="theme-toggle"', 'id="lang-toggle"', 'id="favorites-toggle"', 'id="sort-toggle"', 'id="cards"', 'src="js/gallery.js"', 'href="css/gallery.css"'):
+    for marker in ('id="search"', 'id="filters"', 'id="theme-toggle"', 'id="lang-toggle"', 'id="favorites-toggle"', 'id="sort-toggle"', 'id="share-filter"', 'id="permalink"', 'id="cards"', 'src="js/gallery.js"', 'href="css/gallery.css"'):
         assert marker in html
     assert (ROOT / "css" / "gallery.css").stat().st_size > 0
 
