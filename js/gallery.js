@@ -400,7 +400,7 @@ const COPY = {
     html: "zh-CN",
     eyebrow: "静态画廊",
     title: "好看的静态 HTML",
-    lede: "按用途筛选、搜索项目，收藏条目，按名称或收录顺序排列，切换深色背景或中英文界面。地址栏会记下当前筛选，复制链接就能打开同一组结果。条目与各 Markdown 页一致，卡片链到原仓库。",
+    lede: "按用途筛选、搜索项目，收藏条目，按名称或收录顺序排列，切换深色背景或中英文界面。可以一次清除用途、关键词和只看收藏。地址栏会记下当前筛选，复制链接就能打开同一组结果。条目与各 Markdown 页一致，卡片链到原仓库。",
     favoritesOnly: "只看收藏",
     favoritesAll: "显示全部",
     starOn: "已收藏",
@@ -411,6 +411,7 @@ const COPY = {
     sortName: "按名称",
     sortCatalog: "按收录",
     filtersLabel: "按用途筛选",
+    clearFilters: "清除筛选",
     tags: {
       all: "全部",
       landing: "落地页",
@@ -435,7 +436,7 @@ const COPY = {
     html: "en",
     eyebrow: "Static gallery",
     title: "Static HTML gallery",
-    lede: "Filter by purpose, search projects, save favorites, sort by name or listed order, and switch the dark background or the interface language. The address bar keeps the current filter, so the link reopens the same result. Entries match the Markdown pages. Cards link to the original repositories.",
+    lede: "Filter by purpose, search projects, save favorites, sort by name or listed order, and switch the dark background or the interface language. One button clears the purpose, the keyword, and the favorites-only view. The address bar keeps the current filter, so the link reopens the same result. Entries match the Markdown pages. Cards link to the original repositories.",
     favoritesOnly: "Favorites",
     favoritesAll: "Show all",
     starOn: "Saved",
@@ -446,6 +447,7 @@ const COPY = {
     sortName: "By name",
     sortCatalog: "As listed",
     filtersLabel: "Filter by purpose",
+    clearFilters: "Clear filters",
     tags: {
       all: "All",
       landing: "Landing",
@@ -580,6 +582,13 @@ function parseFilterHash(hash) {
     }
   });
   return state;
+}
+
+function filtersActive(state) {
+  const current = state || {};
+  const tagOn = current.tag && current.tag !== "all" && TAGS.indexOf(current.tag) >= 0;
+  const query = String(current.query || "").trim();
+  return !!(tagOn || query || current.favoritesOnly);
 }
 
 function buildFilterHash(state) {
@@ -735,6 +744,7 @@ function mount(doc) {
   const shareButton = doc.getElementById("share-filter");
   const shareNote = doc.getElementById("share-note");
   const exportButton = doc.getElementById("export-favorites");
+  const clearButton = doc.getElementById("clear-filters");
   const exportNote = doc.getElementById("export-note");
   const permalink = doc.getElementById("permalink");
   const kbdHint = doc.getElementById("kbd-hint");
@@ -832,6 +842,12 @@ function mount(doc) {
     }
     if (exportButton) {
       exportButton.textContent = copy.exportFavorites;
+    }
+    if (clearButton) {
+      clearButton.textContent = copy.clearFilters;
+      const active = filtersActive({ tag: tag, query: query, favoritesOnly: favoritesOnly });
+      clearButton.disabled = !active;
+      clearButton.setAttribute("aria-disabled", active ? "false" : "true");
     }
     if (exportNote && exportedCount !== null) {
       exportNote.hidden = false;
@@ -1090,6 +1106,17 @@ function mount(doc) {
       exportFavorites();
     });
   }
+  if (clearButton) {
+    clearButton.addEventListener("click", function () {
+      tag = "all";
+      query = "";
+      favoritesOnly = false;
+      if (search) {
+        search.value = "";
+      }
+      render();
+    });
+  }
   if (toggle) {
     toggle.addEventListener("click", function () {
       const current = rootEl.getAttribute("data-theme") === "dark" ? "dark" : "light";
@@ -1165,7 +1192,7 @@ function mount(doc) {
 }
 
 if (typeof module === "object" && module.exports) {
-  module.exports = { PROJECTS: PROJECTS, TAGS: TAGS, COPY: COPY, visible: visible, selectedTag: selectedTag, parseFilterHash: parseFilterHash, buildFilterHash: buildFilterHash, shareUrl: shareUrl, focusStep: focusStep, typingInField: typingInField, favoritesExport: favoritesExport, EXPORT_NAME: EXPORT_NAME, nextTheme: nextTheme, nextLang: nextLang, nextSort: nextSort, sortProjects: sortProjects, SORT_KEY: SORT_KEY, FAVORITES_KEY: FAVORITES_KEY, parseFavorites: parseFavorites, toggleFavorite: toggleFavorite, mount: mount };
+  module.exports = { PROJECTS: PROJECTS, TAGS: TAGS, COPY: COPY, visible: visible, selectedTag: selectedTag, parseFilterHash: parseFilterHash, buildFilterHash: buildFilterHash, filtersActive: filtersActive, shareUrl: shareUrl, focusStep: focusStep, typingInField: typingInField, favoritesExport: favoritesExport, EXPORT_NAME: EXPORT_NAME, nextTheme: nextTheme, nextLang: nextLang, nextSort: nextSort, sortProjects: sortProjects, SORT_KEY: SORT_KEY, FAVORITES_KEY: FAVORITES_KEY, parseFavorites: parseFavorites, toggleFavorite: toggleFavorite, mount: mount };
 }
 
 if (typeof document !== "undefined") {

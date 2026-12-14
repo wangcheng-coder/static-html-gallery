@@ -85,7 +85,7 @@ h1 {
 
 .actions { display: flex; gap: 8px; flex: none; }
 
-#filters button, #theme-toggle, #lang-toggle, #favorites-toggle, #sort-toggle, #share-filter, #export-favorites, .star {
+#filters button, #theme-toggle, #lang-toggle, #favorites-toggle, #sort-toggle, #share-filter, #export-favorites, #clear-filters, .star {
   border: 1px solid var(--line);
   background: transparent;
   color: var(--ink);
@@ -98,6 +98,11 @@ h1 {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--accent-ink);
+}
+
+#clear-filters:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 
 .permalink, #share-note, #export-note, .kbd-hint {

@@ -444,9 +444,117 @@ if (nodes["export-note"].textContent !== "Exported 0 favorites") process.exit(20
     subprocess.check_call(["node", "-e", script], cwd=ROOT)
 
 
+def test_clear_filters_keeps_sort_and_favorites():
+    script = r"""
+const gallery = require("./js/gallery.js");
+if (gallery.filtersActive(null) !== false) process.exit(1);
+if (gallery.filtersActive({ tag: "all", query: "  ", favoritesOnly: false }) !== false) process.exit(2);
+if (gallery.filtersActive({ tag: "css", query: "", favoritesOnly: false }) !== true) process.exit(3);
+if (gallery.filtersActive({ tag: "all", query: "Pico", favoritesOnly: false }) !== true) process.exit(4);
+if (gallery.filtersActive({ tag: "nope", query: "", favoritesOnly: true }) !== true) process.exit(5);
+if (gallery.filtersActive({ tag: "all", query: "", favoritesOnly: false, sort: "name" }) !== false) process.exit(6);
+
+function element() {
+  const attrs = {};
+  const node = {
+    attrs,
+    value: "",
+    hidden: true,
+    disabled: false,
+    textContent: "",
+    innerHTML: "",
+    className: "",
+    children: [],
+    listeners: {},
+    setAttribute(key, value) { attrs[key] = value; },
+    getAttribute(key) { return attrs[key]; },
+    addEventListener(type, fn) { node.listeners[type] = fn; },
+    appendChild(child) { node.children.push(child); },
+    querySelectorAll() { return node.children; }
+  };
+  return node;
+}
+const ids = ["search", "filters", "cards", "empty", "count", "theme-toggle", "lang-toggle", "favorites-toggle", "sort-toggle", "share-filter", "share-note", "permalink", "clear-filters", "eyebrow", "title", "lede", "search-label", "footer-link"];
+const storage = {};
+storage[gallery.SORT_KEY] = "name";
+storage[gallery.FAVORITES_KEY] = JSON.stringify(["Pico"]);
+const nodes = {};
+ids.forEach((id) => { nodes[id] = element(); });
+const doc = {
+  location: {
+    hash: "#tag=css&q=Pico&fav=1&sort=name",
+    href: "https://example.com/gallery/index.html#tag=css&q=Pico&fav=1&sort=name"
+  },
+  documentElement: element(),
+  defaultView: {
+    localStorage: {
+      getItem(key) { return Object.prototype.hasOwnProperty.call(storage, key) ? storage[key] : null; },
+      setItem(key, value) { storage[key] = value; }
+    },
+    matchMedia() { return { matches: false }; },
+    history: { replaceState() {} }
+  },
+  getElementById(id) { return nodes[id]; },
+  createElement() { return element(); }
+};
+gallery.mount(doc);
+if (nodes.search.value !== "Pico") process.exit(7);
+if (nodes["clear-filters"].textContent !== "清除筛选") process.exit(8);
+if (nodes["clear-filters"].disabled !== false) process.exit(9);
+if (nodes["clear-filters"].getAttribute("aria-disabled") !== "false") process.exit(10);
+if (!nodes.cards.innerHTML.includes("Pico")) process.exit(11);
+if (nodes.cards.innerHTML.includes("Agency")) process.exit(12);
+if (nodes["favorites-toggle"].getAttribute("aria-pressed") !== "true") process.exit(13);
+nodes["clear-filters"].listeners.click();
+if (nodes.search.value !== "") process.exit(14);
+if (nodes.permalink.textContent !== "#sort=name") process.exit(15);
+if (nodes["favorites-toggle"].getAttribute("aria-pressed") !== "false") process.exit(16);
+if (nodes["sort-toggle"].getAttribute("aria-pressed") !== "true") process.exit(17);
+if (storage[gallery.FAVORITES_KEY] !== JSON.stringify(["Pico"])) process.exit(18);
+if (storage[gallery.SORT_KEY] !== "name") process.exit(19);
+if (!nodes.cards.innerHTML.includes("Pico") || !nodes.cards.innerHTML.includes("Agency")) process.exit(20);
+if (!nodes.cards.innerHTML.includes('data-fav="Pico" aria-pressed="true"')) process.exit(21);
+if (nodes["clear-filters"].disabled !== true) process.exit(22);
+if (nodes["clear-filters"].getAttribute("aria-disabled") !== "true") process.exit(23);
+nodes["clear-filters"].listeners.click();
+if (nodes.permalink.textContent !== "#sort=name") process.exit(24);
+nodes.search.value = "没有这个项目zzz";
+nodes.search.listeners.input();
+if (nodes["clear-filters"].disabled !== false) process.exit(25);
+if (nodes.empty.hidden !== false) process.exit(26);
+nodes["clear-filters"].listeners.click();
+if (nodes.search.value !== "") process.exit(27);
+if (!nodes.cards.innerHTML.includes("Agency")) process.exit(28);
+nodes["lang-toggle"].listeners.click();
+if (nodes["clear-filters"].textContent !== "Clear filters") process.exit(29);
+if (nodes["clear-filters"].disabled !== true) process.exit(30);
+
+const idleNodes = {};
+ids.forEach((id) => { idleNodes[id] = element(); });
+const idle = {
+  location: { hash: "" },
+  documentElement: element(),
+  defaultView: {
+    localStorage: {
+      getItem() { return null; },
+      setItem() {}
+    },
+    matchMedia() { return { matches: false }; }
+  },
+  getElementById(id) { return idleNodes[id]; },
+  createElement() { return element(); }
+};
+gallery.mount(idle);
+if (idleNodes["clear-filters"].disabled !== true) process.exit(31);
+if (idleNodes["clear-filters"].textContent !== "清除筛选") process.exit(32);
+if (!idleNodes.cards.innerHTML.includes("Agency")) process.exit(33);
+"""
+    subprocess.check_call(["node", "-e", script], cwd=ROOT)
+
+
 def test_static_pages_load():
     html = (ROOT / "index.html").read_text(encoding="utf-8")
-    for marker in ('id="search"', 'id="filters"', 'id="theme-toggle"', 'id="lang-toggle"', 'id="favorites-toggle"', 'id="sort-toggle"', 'id="share-filter"', 'id="export-favorites"', 'id="permalink"', 'id="kbd-hint"', 'id="cards"', 'src="js/gallery.js"', 'href="css/gallery.css"'):
+    for marker in ('id="search"', 'id="filters"', 'id="theme-toggle"', 'id="lang-toggle"', 'id="favorites-toggle"', 'id="sort-toggle"', 'id="share-filter"', 'id="export-favorites"', 'id="clear-filters"', 'id="permalink"', 'id="kbd-hint"', 'id="cards"', 'src="js/gallery.js"', 'href="css/gallery.css"'):
         assert marker in html
     assert (ROOT / "css" / "gallery.css").stat().st_size > 0
 
