@@ -400,7 +400,7 @@ const COPY = {
     html: "zh-CN",
     eyebrow: "静态画廊",
     title: "好看的静态 HTML",
-    lede: "按用途筛选、搜索项目，收藏条目，按名称或收录顺序排列，切换深色背景或中英文界面。卡片可以在紧凑和舒适两种密度之间切换，也可以随机点亮当前结果里的一张。打印时只留下标题和卡片，并带上仓库地址。打开过的条目留在本机，最多五条。可以一次清除用途、关键词和只看收藏。地址栏会记下当前筛选，复制链接就能打开同一组结果。条目与各 Markdown 页一致，卡片链到原仓库。",
+    lede: "按用途筛选、搜索项目，收藏条目，按名称或收录顺序排列，切换深色背景或中英文界面。卡片可以在紧凑和舒适两种密度之间切换，也可以随机点亮当前结果里的一张。打印时只留下标题和卡片，并带上仓库地址。打开过的条目留在本机，最多五条。收藏 JSON 可以再导入，未知名称会跳过，已经在名单里的不重复。可以一次清除用途、关键词和只看收藏。地址栏会记下当前筛选，复制链接就能打开同一组结果。条目与各 Markdown 页一致，卡片链到原仓库。",
     favoritesOnly: "只看收藏",
     favoritesAll: "显示全部",
     starOn: "已收藏",
@@ -436,6 +436,9 @@ const COPY = {
     spotlightEmpty: "当前没有可以点亮的卡片。",
     printPage: "打印",
     recentLabel: "最近看过",
+    importFavorites: "导入收藏",
+    imported: function (added, skipped) { return "已导入 " + added + " 条，跳过 " + skipped + " 条"; },
+    importFailed: "无法读取收藏文件。",
     look: "先看 ",
     footer: "返回目录说明"
   },
@@ -443,7 +446,7 @@ const COPY = {
     html: "en",
     eyebrow: "Static gallery",
     title: "Static HTML gallery",
-    lede: "Filter by purpose, search projects, save favorites, sort by name or listed order, and switch the dark background or the interface language. Cards can switch between a compact density and a comfortable one, and a spotlight can pick one card from the current result. Printing leaves the title and the cards, and each card shows its repository address. Opened entries stay on this browser, up to five. One button clears the purpose, the keyword, and the favorites-only view. The address bar keeps the current filter, so the link reopens the same result. Entries match the Markdown pages. Cards link to the original repositories.",
+    lede: "Filter by purpose, search projects, save favorites, sort by name or listed order, and switch the dark background or the interface language. Cards can switch between a compact density and a comfortable one, and a spotlight can pick one card from the current result. Printing leaves the title and the cards, and each card shows its repository address. Opened entries stay on this browser, up to five. A favorites JSON file can be imported again; unknown names are skipped and names already saved are not repeated. One button clears the purpose, the keyword, and the favorites-only view. The address bar keeps the current filter, so the link reopens the same result. Entries match the Markdown pages. Cards link to the original repositories.",
     favoritesOnly: "Favorites",
     favoritesAll: "Show all",
     starOn: "Saved",
@@ -479,6 +482,9 @@ const COPY = {
     spotlightEmpty: "Nothing to spotlight.",
     printPage: "Print",
     recentLabel: "Recently viewed",
+    importFavorites: "Import favorites",
+    imported: function (added, skipped) { return "Imported " + added + ", skipped " + skipped; },
+    importFailed: "Could not read the favorites file.",
     look: "Start with ",
     footer: "Back to the index"
   }
@@ -686,6 +692,61 @@ function selectedTag(hash) {
 
 const EXPORT_NAME = "gallery-favorites.json";
 
+function knownFavoriteNames(names) {
+  const seen = {};
+  const kept = [];
+  const source = Array.isArray(names) ? names : [];
+  source.forEach(function (item) {
+    if (typeof item !== "string" || seen[item]) {
+      return;
+    }
+    if (!PROJECTS.some(function (project) { return project.name === item; })) {
+      return;
+    }
+    seen[item] = true;
+    kept.push(item);
+  });
+  return { seen: seen, names: kept };
+}
+
+function favoritesImport(raw, currentNames) {
+  const base = knownFavoriteNames(currentNames);
+  let data = raw;
+  if (typeof raw === "string") {
+    const text = raw.trim();
+    if (!text) {
+      return { ok: false, names: base.names, added: 0, skipped: 0 };
+    }
+    try {
+      data = JSON.parse(text);
+    } catch (error) {
+      return { ok: false, names: base.names, added: 0, skipped: 0 };
+    }
+  }
+  let rows = null;
+  if (Array.isArray(data)) {
+    rows = data;
+  } else if (data && Array.isArray(data.favorites)) {
+    rows = data.favorites;
+  }
+  if (!rows) {
+    return { ok: false, names: base.names, added: 0, skipped: 0 };
+  }
+  let added = 0;
+  let skipped = 0;
+  rows.forEach(function (item) {
+    const name = typeof item === "string" ? item : (item && typeof item.name === "string" ? item.name : "");
+    if (!name || base.seen[name] || !PROJECTS.some(function (project) { return project.name === name; })) {
+      skipped += 1;
+      return;
+    }
+    base.seen[name] = true;
+    base.names.push(name);
+    added += 1;
+  });
+  return { ok: true, names: base.names, added: added, skipped: skipped };
+}
+
 function favoritesExport(names, projects) {
   const source = Array.isArray(projects) ? projects : [];
   const wanted = Array.isArray(names) ? names : [];
@@ -833,6 +894,9 @@ function mount(doc) {
   const shareButton = doc.getElementById("share-filter");
   const shareNote = doc.getElementById("share-note");
   const exportButton = doc.getElementById("export-favorites");
+  const importButton = doc.getElementById("import-favorites");
+  const importFile = doc.getElementById("import-file");
+  const importNote = doc.getElementById("import-note");
   const clearButton = doc.getElementById("clear-filters");
   const exportNote = doc.getElementById("export-note");
   const permalink = doc.getElementById("permalink");
@@ -855,6 +919,7 @@ function mount(doc) {
   let activeIndex = -1;
   let activeName = "";
   let exportedCount = null;
+  let importResult = null;
   try {
     favorites = parseFavorites(doc.defaultView.localStorage.getItem(FAVORITES_KEY));
     recent = parseRecent(doc.defaultView.localStorage.getItem(RECENT_KEY));
@@ -943,6 +1008,13 @@ function mount(doc) {
     }
     if (exportButton) {
       exportButton.textContent = copy.exportFavorites;
+    }
+    if (importButton) {
+      importButton.textContent = copy.importFavorites;
+    }
+    if (importNote && importResult) {
+      importNote.hidden = false;
+      importNote.textContent = importResult.ok ? copy.imported(importResult.added, importResult.skipped) : copy.importFailed;
     }
     if (clearButton) {
       clearButton.textContent = copy.clearFilters;
@@ -1262,6 +1334,49 @@ function mount(doc) {
       exportFavorites();
     });
   }
+  function applyImport(text) {
+    importResult = favoritesImport(text, favorites);
+    if (importResult.ok) {
+      favorites = importResult.names;
+      try {
+        doc.defaultView.localStorage.setItem(FAVORITES_KEY, JSON.stringify(favorites));
+      } catch (error) {
+        /* 隐私模式可能拒绝写入，当前页面仍显示刚导入的收藏。 */
+      }
+    }
+    render();
+    return importResult;
+  }
+  if (importButton && importFile && importFile.click) {
+    importButton.addEventListener("click", function () {
+      importFile.click();
+    });
+  }
+  if (importFile && importFile.addEventListener) {
+    importFile.addEventListener("change", function () {
+      const preset = importFile.getAttribute("data-import-text");
+      if (typeof preset === "string") {
+        applyImport(preset);
+        return;
+      }
+      const file = importFile.files && importFile.files[0];
+      const Reader = doc.defaultView && doc.defaultView.FileReader;
+      if (!file || typeof Reader !== "function") {
+        applyImport("");
+        return;
+      }
+      const reader = new Reader();
+      reader.onload = function () {
+        applyImport(String(reader.result || ""));
+      };
+      reader.onerror = function () {
+        applyImport("");
+      };
+      if (reader.readAsText) {
+        reader.readAsText(file);
+      }
+    });
+  }
   if (clearButton) {
     clearButton.addEventListener("click", function () {
       tag = "all";
@@ -1402,7 +1517,7 @@ function mount(doc) {
 }
 
 if (typeof module === "object" && module.exports) {
-  module.exports = { PROJECTS: PROJECTS, TAGS: TAGS, COPY: COPY, visible: visible, selectedTag: selectedTag, parseFilterHash: parseFilterHash, buildFilterHash: buildFilterHash, filtersActive: filtersActive, shareUrl: shareUrl, focusStep: focusStep, typingInField: typingInField, favoritesExport: favoritesExport, EXPORT_NAME: EXPORT_NAME, nextTheme: nextTheme, nextLang: nextLang, nextSort: nextSort, nextDensity: nextDensity, spotlightPick: spotlightPick, printPage: printPage, sortProjects: sortProjects, SORT_KEY: SORT_KEY, DENSITY_KEY: DENSITY_KEY, FAVORITES_KEY: FAVORITES_KEY, RECENT_KEY: RECENT_KEY, RECENT_LIMIT: RECENT_LIMIT, parseFavorites: parseFavorites, parseRecent: parseRecent, rememberRecent: rememberRecent, openTarget: openTarget, toggleFavorite: toggleFavorite, mount: mount };
+  module.exports = { PROJECTS: PROJECTS, TAGS: TAGS, COPY: COPY, visible: visible, selectedTag: selectedTag, parseFilterHash: parseFilterHash, buildFilterHash: buildFilterHash, filtersActive: filtersActive, shareUrl: shareUrl, focusStep: focusStep, typingInField: typingInField, favoritesExport: favoritesExport, favoritesImport: favoritesImport, EXPORT_NAME: EXPORT_NAME, nextTheme: nextTheme, nextLang: nextLang, nextSort: nextSort, nextDensity: nextDensity, spotlightPick: spotlightPick, printPage: printPage, sortProjects: sortProjects, SORT_KEY: SORT_KEY, DENSITY_KEY: DENSITY_KEY, FAVORITES_KEY: FAVORITES_KEY, RECENT_KEY: RECENT_KEY, RECENT_LIMIT: RECENT_LIMIT, parseFavorites: parseFavorites, parseRecent: parseRecent, rememberRecent: rememberRecent, openTarget: openTarget, toggleFavorite: toggleFavorite, mount: mount };
 }
 
 if (typeof document !== "undefined") {

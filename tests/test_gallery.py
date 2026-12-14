@@ -853,6 +853,81 @@ if (JSON.parse(storage[gallery.RECENT_KEY]).join(",") !== "Skeleton,Pico") proce
     subprocess.check_call(["node", "-e", script], cwd=ROOT)
 
 
+def test_import_favorites_json():
+    html = (ROOT / "index.html").read_text(encoding="utf-8")
+    assert 'id="import-favorites"' in html
+    assert 'id="import-file"' in html
+    script = r"""
+const gallery = require("./js/gallery.js");
+const kept = gallery.favoritesImport('{"version":1,"favorites":[{"name":"Pico"},{"name":"nope"},{"name":"Skeleton"},"Skeleton"]}', ["Skeleton"]);
+if (!kept.ok || kept.added !== 1 || kept.skipped !== 3 || kept.names.join(",") !== "Skeleton,Pico") process.exit(1);
+const bad = gallery.favoritesImport("{", ["Pico"]);
+if (bad.ok !== false || bad.names.join(",") !== "Pico" || bad.added !== 0) process.exit(2);
+const empty = gallery.favoritesImport('{"version":1,"favorites":[]}', ["Pico"]);
+if (!empty.ok || empty.added !== 0 || empty.skipped !== 0 || empty.names.join(",") !== "Pico") process.exit(3);
+const namesOnly = gallery.favoritesImport('["Bootstrap"]', []);
+if (!namesOnly.ok || namesOnly.names.join(",") !== "Bootstrap") process.exit(4);
+if (gallery.favoritesImport(null, ["Pico"]).ok !== false) process.exit(5);
+
+function element() {
+  const attrs = {};
+  const node = {
+    attrs,
+    value: "",
+    hidden: true,
+    textContent: "",
+    innerHTML: "",
+    className: "",
+    children: [],
+    listeners: {},
+    clicked: false,
+    setAttribute(key, value) { attrs[key] = value; },
+    getAttribute(key) { return Object.prototype.hasOwnProperty.call(attrs, key) ? attrs[key] : null; },
+    addEventListener(type, fn) { node.listeners[type] = fn; },
+    appendChild(child) { node.children.push(child); },
+    querySelectorAll() { return node.children; },
+    click() { node.clicked = true; }
+  };
+  return node;
+}
+const ids = ["search", "filters", "cards", "empty", "count", "theme-toggle", "lang-toggle", "favorites-toggle", "import-favorites", "import-file", "import-note", "eyebrow", "title", "lede", "search-label", "footer-link"];
+const nodes = {};
+ids.forEach((id) => { nodes[id] = element(); });
+const storage = {};
+storage[gallery.FAVORITES_KEY] = JSON.stringify(["Skeleton"]);
+const doc = {
+  location: { hash: "#css" },
+  documentElement: element(),
+  defaultView: {
+    localStorage: {
+      getItem(key) { return Object.prototype.hasOwnProperty.call(storage, key) ? storage[key] : null; },
+      setItem(key, value) { storage[key] = value; }
+    },
+    matchMedia() { return { matches: false }; }
+  },
+  getElementById(id) { return nodes[id]; },
+  createElement() { return element(); }
+};
+gallery.mount(doc);
+if (nodes["import-favorites"].textContent !== "导入收藏") process.exit(6);
+nodes["import-favorites"].listeners.click();
+if (nodes["import-file"].clicked !== true) process.exit(7);
+nodes["import-file"].setAttribute("data-import-text", "{");
+nodes["import-file"].listeners.change();
+if (nodes["import-note"].textContent !== "无法读取收藏文件。") process.exit(8);
+if (storage[gallery.FAVORITES_KEY] !== JSON.stringify(["Skeleton"])) process.exit(9);
+nodes["import-file"].setAttribute("data-import-text", JSON.stringify({ version: 1, favorites: [{ name: "Pico" }, { name: "nope" }, { name: "Skeleton" }] }));
+nodes["import-file"].listeners.change();
+if (JSON.parse(storage[gallery.FAVORITES_KEY]).join(",") !== "Skeleton,Pico") process.exit(10);
+if (nodes["import-note"].textContent !== "已导入 1 条，跳过 2 条") process.exit(11);
+if (!nodes.cards.innerHTML.includes('data-fav="Pico" aria-pressed="true"')) process.exit(12);
+nodes["lang-toggle"].listeners.click();
+if (nodes["import-favorites"].textContent !== "Import favorites") process.exit(13);
+if (nodes["import-note"].textContent !== "Imported 1, skipped 2") process.exit(14);
+"""
+    subprocess.check_call(["node", "-e", script], cwd=ROOT)
+
+
 def test_static_pages_load():
     html = (ROOT / "index.html").read_text(encoding="utf-8")
     for marker in ('id="search"', 'id="filters"', 'id="theme-toggle"', 'id="lang-toggle"', 'id="favorites-toggle"', 'id="sort-toggle"', 'id="share-filter"', 'id="export-favorites"', 'id="clear-filters"', 'id="permalink"', 'id="kbd-hint"', 'id="cards"', 'src="js/gallery.js"', 'href="css/gallery.css"'):
