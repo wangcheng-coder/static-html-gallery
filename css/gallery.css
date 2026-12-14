@@ -86,7 +86,7 @@ h1 {
 
 .actions { display: flex; gap: 8px; flex: none; }
 
-#filters button, #theme-toggle, #lang-toggle, #favorites-toggle, #sort-toggle, #share-filter, #export-favorites, #import-favorites, #clear-filters, #density-toggle, #spotlight, #print-page, .star {
+#filters button, #theme-toggle, #lang-toggle, #favorites-toggle, #sort-toggle, #share-filter, #export-favorites, #import-favorites, #clear-filters, #density-toggle, #spotlight, #print-page, .star, .copy-link {
   border: 1px solid var(--line);
   background: transparent;
   color: var(--ink);
@@ -106,7 +106,7 @@ h1 {
   cursor: default;
 }
 
-.permalink, #share-note, #export-note, #import-note, #spotlight-note, .kbd-hint {
+.permalink, #share-note, #copy-note, #export-note, #import-note, #spotlight-note, .kbd-hint {
   margin: 0;
   color: var(--muted);
   font-size: 13px;
@@ -184,7 +184,7 @@ h1 {
   flex: none;
 }
 
-.star { font-size: 12px; padding: 2px 8px; }
+.star, .copy-link { font-size: 12px; padding: 2px 8px; }
 
 .card h2 { margin: 0; font-size: 18px; }
 
@@ -264,7 +264,8 @@ code {
   #recent,
   noscript,
   footer,
-  .star {
+  .star,
+  .copy-link {
     display: none !important;
   }
 

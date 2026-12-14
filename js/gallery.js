@@ -400,7 +400,7 @@ const COPY = {
     html: "zh-CN",
     eyebrow: "静态画廊",
     title: "好看的静态 HTML",
-    lede: "按用途筛选、搜索项目，收藏条目，按名称或收录顺序排列，切换深色背景或中英文界面。卡片可以在紧凑和舒适两种密度之间切换，也可以随机点亮当前结果里的一张。卡片最小宽度可以用滑块从 180 调到 400，选择记在本机，紧凑密度只改内边距。打印时只留下标题和卡片，并带上仓库地址。打开过的条目留在本机，最多五条。收藏 JSON 可以再导入，未知名称会跳过，已经在名单里的不重复。可以一次清除用途、关键词和只看收藏。地址栏会记下当前筛选，复制链接就能打开同一组结果。条目与各 Markdown 页一致，卡片链到原仓库。",
+    lede: "按用途筛选、搜索项目，收藏条目，按名称或收录顺序排列，切换深色背景或中英文界面。卡片可以在紧凑和舒适两种密度之间切换，也可以随机点亮当前结果里的一张。卡片最小宽度可以用滑块从 180 调到 400，选择记在本机，紧凑密度只改内边距。每张卡片可以复制自己的仓库地址。打印时只留下标题和卡片，并带上仓库地址。打开过的条目留在本机，最多五条。收藏 JSON 可以再导入，未知名称会跳过，已经在名单里的不重复。可以一次清除用途、关键词和只看收藏。地址栏会记下当前筛选，复制链接就能打开同一组结果。条目与各 Markdown 页一致，卡片链到原仓库。",
     favoritesOnly: "只看收藏",
     favoritesAll: "显示全部",
     starOn: "已收藏",
@@ -441,6 +441,8 @@ const COPY = {
     importFailed: "无法读取收藏文件。",
     favoritesBadge: function (count) { return "已收藏 " + count + " 条"; },
     cardSize: "卡片宽度",
+    copyLink: "复制链接",
+    copiedCard: function (name) { return "已复制 " + name + " 的链接"; },
     look: "先看 ",
     footer: "返回目录说明"
   },
@@ -448,7 +450,7 @@ const COPY = {
     html: "en",
     eyebrow: "Static gallery",
     title: "Static HTML gallery",
-    lede: "Filter by purpose, search projects, save favorites, sort by name or listed order, and switch the dark background or the interface language. Cards can switch between a compact density and a comfortable one, and a spotlight can pick one card from the current result. A slider sets the minimum card width from 180 to 400, and that choice stays on this browser. Compact density only changes padding. Printing leaves the title and the cards, and each card shows its repository address. Opened entries stay on this browser, up to five. A favorites JSON file can be imported again; unknown names are skipped and names already saved are not repeated. One button clears the purpose, the keyword, and the favorites-only view. The address bar keeps the current filter, so the link reopens the same result. Entries match the Markdown pages. Cards link to the original repositories.",
+    lede: "Filter by purpose, search projects, save favorites, sort by name or listed order, and switch the dark background or the interface language. Cards can switch between a compact density and a comfortable one, and a spotlight can pick one card from the current result. A slider sets the minimum card width from 180 to 400, and that choice stays on this browser. Compact density only changes padding. Each card can copy its own repository address. Printing leaves the title and the cards, and each card shows its repository address. Opened entries stay on this browser, up to five. A favorites JSON file can be imported again; unknown names are skipped and names already saved are not repeated. One button clears the purpose, the keyword, and the favorites-only view. The address bar keeps the current filter, so the link reopens the same result. Entries match the Markdown pages. Cards link to the original repositories.",
     favoritesOnly: "Favorites",
     favoritesAll: "Show all",
     starOn: "Saved",
@@ -489,6 +491,8 @@ const COPY = {
     importFailed: "Could not read the favorites file.",
     favoritesBadge: function (count) { return count + " favorites saved"; },
     cardSize: "Card width",
+    copyLink: "Copy link",
+    copiedCard: function (name) { return "Copied the link for " + name; },
     look: "Start with ",
     footer: "Back to the index"
   }
@@ -573,6 +577,29 @@ function openTarget(target) {
   while (node) {
     if (node.getAttribute) {
       const name = node.getAttribute("data-open");
+      if (name) {
+        return name;
+      }
+    }
+    node = node.parentNode || null;
+  }
+  return "";
+}
+
+function cardUrl(name) {
+  for (let i = 0; i < PROJECTS.length; i += 1) {
+    if (PROJECTS[i].name === name) {
+      return PROJECTS[i].url;
+    }
+  }
+  return "";
+}
+
+function copyTarget(target) {
+  let node = target;
+  while (node) {
+    if (node.getAttribute) {
+      const name = node.getAttribute("data-copy");
       if (name) {
         return name;
       }
@@ -931,6 +958,7 @@ function mount(doc) {
   const sortToggle = doc.getElementById("sort-toggle");
   const shareButton = doc.getElementById("share-filter");
   const shareNote = doc.getElementById("share-note");
+  const copyNote = doc.getElementById("copy-note");
   const exportButton = doc.getElementById("export-favorites");
   const importButton = doc.getElementById("import-favorites");
   const importFile = doc.getElementById("import-file");
@@ -960,6 +988,7 @@ function mount(doc) {
   let activeIndex = -1;
   let activeName = "";
   let exportedCount = null;
+  let copiedName = "";
   let importResult = null;
   try {
     favorites = parseFavorites(doc.defaultView.localStorage.getItem(FAVORITES_KEY));
@@ -1107,6 +1136,15 @@ function mount(doc) {
     if (shareNote && shareNote.getAttribute("data-copied") === "true") {
       shareNote.textContent = url;
     }
+    if (copyNote) {
+      if (copiedName) {
+        copyNote.hidden = false;
+        copyNote.textContent = copy.copiedCard(copiedName);
+      } else {
+        copyNote.hidden = true;
+        copyNote.textContent = "";
+      }
+    }
     if (favToggle) {
       favToggle.textContent = favoritesOnly ? copy.favoritesAll : copy.favoritesOnly;
       favToggle.setAttribute("aria-pressed", favoritesOnly ? "true" : "false");
@@ -1156,6 +1194,7 @@ function mount(doc) {
         '<article class="' + cardClass + '" data-card="' + shown.indexOf(project) + '">' +
         '<div class="card-top"><h2><a href="' + escapeHtml(project.url) + '" data-open="' + escapeHtml(project.name) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(project.name) + "</a></h2>" +
         '<div class="marks"><button type="button" class="star" data-fav="' + escapeHtml(project.name) + '" aria-pressed="' + (saved ? "true" : "false") + '" aria-label="' + escapeHtml(starText + " " + project.name) + '">' + escapeHtml(starText) + "</button>" +
+        '<button type="button" class="copy-link" data-copy="' + escapeHtml(project.name) + '">' + escapeHtml(copy.copyLink) + "</button>" +
         '<span class="badge ' + kind + '">' + escapeHtml(project.badge) + "</span></div></div>" +
         "<p>" + escapeHtml(project.use) + "</p>" +
         '<p class="look">' + escapeHtml(copy.look) + "<code>" + escapeHtml(project.look) + "</code></p>" +
@@ -1320,6 +1359,20 @@ function mount(doc) {
     }
     render();
     return text;
+  }
+
+  function publishCardLink(name) {
+    const url = cardUrl(name);
+    if (!url) {
+      return "";
+    }
+    copiedName = name;
+    const clipboard = doc.defaultView && doc.defaultView.navigator && doc.defaultView.navigator.clipboard;
+    if (clipboard && clipboard.writeText) {
+      clipboard.writeText(url);
+    }
+    render();
+    return url;
   }
 
   function publishShare() {
@@ -1498,6 +1551,11 @@ function mount(doc) {
   }
   if (cards && cards.addEventListener) {
     cards.addEventListener("click", function (event) {
+      const copied = copyTarget(event && event.target);
+      if (copied) {
+        publishCardLink(copied);
+        return;
+      }
       const name = favoriteTarget(event && event.target);
       if (name) {
         favorites = toggleFavorite(favorites, name);
@@ -1603,7 +1661,7 @@ function mount(doc) {
 }
 
 if (typeof module === "object" && module.exports) {
-  module.exports = { PROJECTS: PROJECTS, TAGS: TAGS, COPY: COPY, visible: visible, selectedTag: selectedTag, parseFilterHash: parseFilterHash, buildFilterHash: buildFilterHash, filtersActive: filtersActive, shareUrl: shareUrl, focusStep: focusStep, typingInField: typingInField, favoritesCount: favoritesCount, favoritesExport: favoritesExport, favoritesImport: favoritesImport, EXPORT_NAME: EXPORT_NAME, nextTheme: nextTheme, nextLang: nextLang, nextSort: nextSort, nextDensity: nextDensity, spotlightPick: spotlightPick, printPage: printPage, sortProjects: sortProjects, SORT_KEY: SORT_KEY, DENSITY_KEY: DENSITY_KEY, CARD_SIZE_KEY: CARD_SIZE_KEY, CARD_SIZE_MIN: CARD_SIZE_MIN, CARD_SIZE_MAX: CARD_SIZE_MAX, CARD_SIZE_DEFAULT: CARD_SIZE_DEFAULT, clampCardSize: clampCardSize, FAVORITES_KEY: FAVORITES_KEY, RECENT_KEY: RECENT_KEY, RECENT_LIMIT: RECENT_LIMIT, parseFavorites: parseFavorites, parseRecent: parseRecent, rememberRecent: rememberRecent, openTarget: openTarget, toggleFavorite: toggleFavorite, mount: mount };
+  module.exports = { PROJECTS: PROJECTS, TAGS: TAGS, COPY: COPY, visible: visible, selectedTag: selectedTag, parseFilterHash: parseFilterHash, buildFilterHash: buildFilterHash, filtersActive: filtersActive, shareUrl: shareUrl, focusStep: focusStep, typingInField: typingInField, favoritesCount: favoritesCount, favoritesExport: favoritesExport, favoritesImport: favoritesImport, EXPORT_NAME: EXPORT_NAME, nextTheme: nextTheme, nextLang: nextLang, nextSort: nextSort, nextDensity: nextDensity, spotlightPick: spotlightPick, printPage: printPage, sortProjects: sortProjects, SORT_KEY: SORT_KEY, DENSITY_KEY: DENSITY_KEY, CARD_SIZE_KEY: CARD_SIZE_KEY, CARD_SIZE_MIN: CARD_SIZE_MIN, CARD_SIZE_MAX: CARD_SIZE_MAX, CARD_SIZE_DEFAULT: CARD_SIZE_DEFAULT, clampCardSize: clampCardSize, cardUrl: cardUrl, copyTarget: copyTarget, FAVORITES_KEY: FAVORITES_KEY, RECENT_KEY: RECENT_KEY, RECENT_LIMIT: RECENT_LIMIT, parseFavorites: parseFavorites, parseRecent: parseRecent, rememberRecent: rememberRecent, openTarget: openTarget, toggleFavorite: toggleFavorite, mount: mount };
 }
 
 if (typeof document !== "undefined") {

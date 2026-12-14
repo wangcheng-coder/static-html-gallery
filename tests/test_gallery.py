@@ -1270,3 +1270,67 @@ restored.nodes["card-size"].listeners.input();
 if (restored.doc.documentElement.getAttribute("data-card-size") !== "180") process.exit(19);
 """
     subprocess.check_call(["node", "-e", script], cwd=ROOT)
+
+
+def test_copy_card_link_uses_repository_url():
+    html = (ROOT / "index.html").read_text(encoding="utf-8")
+    css = (ROOT / "css" / "gallery.css").read_text(encoding="utf-8")
+    assert 'id="copy-note"' in html
+    assert ".copy-link" in css
+    print_block = css[css.find("@media print"):]
+    assert ".copy-link" in print_block
+    script = r"""
+const gallery = require("./js/gallery.js");
+const skeleton = gallery.PROJECTS.find((item) => item.name === "Skeleton");
+if (gallery.cardUrl("Skeleton") !== skeleton.url) process.exit(1);
+if (gallery.cardUrl("missing") !== "") process.exit(2);
+if (gallery.copyTarget({ getAttribute(key) { return key === "data-copy" ? "Pico" : null; }, parentNode: null }) !== "Pico") process.exit(3);
+if (gallery.copyTarget({ getAttribute() { return null; }, parentNode: null }) !== "") process.exit(4);
+
+function element() {
+  const attrs = {};
+  const node = {
+    attrs, value: "", hidden: true, textContent: "", innerHTML: "", className: "", children: [], listeners: {},
+    setAttribute(key, value) { attrs[key] = value; },
+    getAttribute(key) { return attrs[key]; },
+    addEventListener(type, fn) { node.listeners[type] = fn; },
+    appendChild(child) { node.children.push(child); },
+    querySelectorAll() { return node.children; }
+  };
+  return node;
+}
+const ids = ["search", "filters", "cards", "empty", "count", "theme-toggle", "lang-toggle", "copy-note", "recent", "recent-list", "eyebrow", "title", "lede", "search-label", "footer-link"];
+const nodes = {};
+ids.forEach((id) => { nodes[id] = element(); });
+const storage = {};
+const doc = {
+  location: { hash: "#css" },
+  documentElement: element(),
+  defaultView: {
+    localStorage: {
+      getItem(key) { return Object.prototype.hasOwnProperty.call(storage, key) ? storage[key] : null; },
+      setItem(key, value) { storage[key] = value; }
+    },
+    matchMedia() { return { matches: false }; },
+    navigator: { clipboard: { writeText(value) { storage.copied = value; } } }
+  },
+  getElementById(id) { return nodes[id]; },
+  createElement() { return element(); }
+};
+gallery.mount(doc);
+if (!nodes.cards.innerHTML.includes('data-copy="Skeleton"')) process.exit(5);
+if (!nodes.cards.innerHTML.includes(">复制链接<")) process.exit(6);
+nodes.cards.listeners.click({ target: { getAttribute(key) { return key === "data-copy" ? "missing" : null; }, parentNode: null } });
+if (storage.copied) process.exit(7);
+if (nodes["copy-note"].hidden !== true) process.exit(8);
+if (storage[gallery.RECENT_KEY]) process.exit(9);
+nodes.cards.listeners.click({ target: { getAttribute(key) { return key === "data-copy" ? "Skeleton" : null; }, parentNode: null } });
+if (storage.copied !== skeleton.url) process.exit(10);
+if (nodes["copy-note"].textContent !== "已复制 Skeleton 的链接") process.exit(11);
+if (storage[gallery.RECENT_KEY]) process.exit(12);
+if (storage[gallery.FAVORITES_KEY]) process.exit(13);
+nodes["lang-toggle"].listeners.click();
+if (nodes["copy-note"].textContent !== "Copied the link for Skeleton") process.exit(14);
+if (!nodes.cards.innerHTML.includes(">Copy link<")) process.exit(15);
+"""
+    subprocess.check_call(["node", "-e", script], cwd=ROOT)
