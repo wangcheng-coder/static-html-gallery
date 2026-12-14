@@ -186,6 +186,18 @@ code {
   font-size: 12px;
 }
 
+.fav-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5rem;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  font-size: 12px;
+}
+
 .badge {
   flex: none;
   border-radius: 999px;

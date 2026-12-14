@@ -1142,3 +1142,56 @@ if (restored["sort-toggle"].textContent !== "按名称" && restored["sort-toggle
 if (restored["sort-toggle"].textContent !== "按收录") process.exit(26);
 """
     subprocess.check_call(["node", "-e", script], cwd=ROOT)
+
+
+def test_favorites_count_badge_ignores_unknown_and_duplicates():
+    html = (ROOT / "index.html").read_text(encoding="utf-8")
+    css = (ROOT / "css" / "gallery.css").read_text(encoding="utf-8")
+    assert 'id="favorites-count"' in html
+    assert ".fav-count" in css
+    script = r"""
+const gallery = require("./js/gallery.js");
+const projects = [{ name: "Pico" }, { name: "Skeleton" }];
+if (gallery.favoritesCount(["Skeleton", "missing", "Pico", "Skeleton"], projects) !== 2) process.exit(1);
+if (gallery.favoritesCount([], projects) !== 0) process.exit(2);
+if (gallery.favoritesCount(null, null) !== 0) process.exit(3);
+
+function element() {
+  const attrs = {};
+  const node = {
+    attrs, value: "", hidden: true, textContent: "", innerHTML: "", className: "", children: [], listeners: {},
+    setAttribute(key, value) { attrs[key] = value; },
+    getAttribute(key) { return attrs[key]; },
+    addEventListener(type, fn) { node.listeners[type] = fn; },
+    appendChild(child) { node.children.push(child); },
+    querySelectorAll() { return node.children; }
+  };
+  return node;
+}
+const ids = ["search", "filters", "cards", "empty", "count", "theme-toggle", "lang-toggle", "favorites-toggle", "favorites-count", "eyebrow", "title", "lede", "search-label", "footer-link"];
+const storage = {};
+storage[gallery.FAVORITES_KEY] = JSON.stringify(["Skeleton", "nope", "Pico", "Skeleton"]);
+const nodes = {};
+ids.forEach((id) => { nodes[id] = element(); });
+const doc = {
+  location: { hash: "", href: "https://example.com/index.html", origin: "https://example.com", pathname: "/index.html" },
+  documentElement: element(),
+  defaultView: {
+    localStorage: {
+      getItem(key) { return Object.prototype.hasOwnProperty.call(storage, key) ? storage[key] : null; },
+      setItem(key, value) { storage[key] = value; }
+    },
+    matchMedia() { return { matches: false }; },
+    history: { replaceState() {} }
+  },
+  getElementById(id) { return nodes[id]; },
+  createElement() { return element(); }
+};
+gallery.mount(doc);
+if (nodes["favorites-count"].textContent !== "2") process.exit(4);
+if (nodes["favorites-count"].getAttribute("aria-label") !== "已收藏 2 条") process.exit(5);
+nodes["lang-toggle"].listeners.click();
+if (nodes["favorites-count"].textContent !== "2") process.exit(6);
+if (nodes["favorites-count"].getAttribute("aria-label") !== "2 favorites saved") process.exit(7);
+"""
+    subprocess.check_call(["node", "-e", script], cwd=ROOT)

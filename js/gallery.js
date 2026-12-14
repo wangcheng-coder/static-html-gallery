@@ -439,6 +439,7 @@ const COPY = {
     importFavorites: "导入收藏",
     imported: function (added, skipped) { return "已导入 " + added + " 条，跳过 " + skipped + " 条"; },
     importFailed: "无法读取收藏文件。",
+    favoritesBadge: function (count) { return "已收藏 " + count + " 条"; },
     look: "先看 ",
     footer: "返回目录说明"
   },
@@ -485,6 +486,7 @@ const COPY = {
     importFavorites: "Import favorites",
     imported: function (added, skipped) { return "Imported " + added + ", skipped " + skipped; },
     importFailed: "Could not read the favorites file.",
+    favoritesBadge: function (count) { return count + " favorites saved"; },
     look: "Start with ",
     footer: "Back to the index"
   }
@@ -747,6 +749,19 @@ function favoritesImport(raw, currentNames) {
   return { ok: true, names: base.names, added: added, skipped: skipped };
 }
 
+function favoritesCount(names, projects) {
+  const known = new Set((projects || []).map(function (project) { return project.name; }));
+  const seen = new Set();
+  let count = 0;
+  (names || []).forEach(function (name) {
+    if (known.has(name) && !seen.has(name)) {
+      seen.add(name);
+      count += 1;
+    }
+  });
+  return count;
+}
+
 function favoritesExport(names, projects) {
   const source = Array.isArray(projects) ? projects : [];
   const wanted = Array.isArray(names) ? names : [];
@@ -890,6 +905,7 @@ function mount(doc) {
   const spotlightNote = doc.getElementById("spotlight-note");
   const langToggle = doc.getElementById("lang-toggle");
   const favToggle = doc.getElementById("favorites-toggle");
+  const favoritesBadge = doc.getElementById("favorites-count");
   const sortToggle = doc.getElementById("sort-toggle");
   const shareButton = doc.getElementById("share-filter");
   const shareNote = doc.getElementById("share-note");
@@ -1065,6 +1081,11 @@ function mount(doc) {
     if (favToggle) {
       favToggle.textContent = favoritesOnly ? copy.favoritesAll : copy.favoritesOnly;
       favToggle.setAttribute("aria-pressed", favoritesOnly ? "true" : "false");
+    }
+    if (favoritesBadge) {
+      const saved = favoritesCount(favorites, PROJECTS);
+      favoritesBadge.textContent = String(saved);
+      favoritesBadge.setAttribute("aria-label", copy.favoritesBadge(saved));
     }
     filters.querySelectorAll("button").forEach(function (button) {
       const key = button.getAttribute("data-tag");
@@ -1517,7 +1538,7 @@ function mount(doc) {
 }
 
 if (typeof module === "object" && module.exports) {
-  module.exports = { PROJECTS: PROJECTS, TAGS: TAGS, COPY: COPY, visible: visible, selectedTag: selectedTag, parseFilterHash: parseFilterHash, buildFilterHash: buildFilterHash, filtersActive: filtersActive, shareUrl: shareUrl, focusStep: focusStep, typingInField: typingInField, favoritesExport: favoritesExport, favoritesImport: favoritesImport, EXPORT_NAME: EXPORT_NAME, nextTheme: nextTheme, nextLang: nextLang, nextSort: nextSort, nextDensity: nextDensity, spotlightPick: spotlightPick, printPage: printPage, sortProjects: sortProjects, SORT_KEY: SORT_KEY, DENSITY_KEY: DENSITY_KEY, FAVORITES_KEY: FAVORITES_KEY, RECENT_KEY: RECENT_KEY, RECENT_LIMIT: RECENT_LIMIT, parseFavorites: parseFavorites, parseRecent: parseRecent, rememberRecent: rememberRecent, openTarget: openTarget, toggleFavorite: toggleFavorite, mount: mount };
+  module.exports = { PROJECTS: PROJECTS, TAGS: TAGS, COPY: COPY, visible: visible, selectedTag: selectedTag, parseFilterHash: parseFilterHash, buildFilterHash: buildFilterHash, filtersActive: filtersActive, shareUrl: shareUrl, focusStep: focusStep, typingInField: typingInField, favoritesCount: favoritesCount, favoritesExport: favoritesExport, favoritesImport: favoritesImport, EXPORT_NAME: EXPORT_NAME, nextTheme: nextTheme, nextLang: nextLang, nextSort: nextSort, nextDensity: nextDensity, spotlightPick: spotlightPick, printPage: printPage, sortProjects: sortProjects, SORT_KEY: SORT_KEY, DENSITY_KEY: DENSITY_KEY, FAVORITES_KEY: FAVORITES_KEY, RECENT_KEY: RECENT_KEY, RECENT_LIMIT: RECENT_LIMIT, parseFavorites: parseFavorites, parseRecent: parseRecent, rememberRecent: rememberRecent, openTarget: openTarget, toggleFavorite: toggleFavorite, mount: mount };
 }
 
 if (typeof document !== "undefined") {
