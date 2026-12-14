@@ -552,6 +552,81 @@ if (!idleNodes.cards.innerHTML.includes("Agency")) process.exit(33);
     subprocess.check_call(["node", "-e", script], cwd=ROOT)
 
 
+def test_density_compact_or_comfortable():
+    css = (ROOT / "css" / "gallery.css").read_text(encoding="utf-8")
+    assert ':root[data-density="compact"]' in css
+    html = (ROOT / "index.html").read_text(encoding="utf-8")
+    assert 'id="density-toggle"' in html
+    script = r"""
+const gallery = require("./js/gallery.js");
+if (gallery.nextDensity("comfortable") !== "compact") process.exit(1);
+if (gallery.nextDensity("compact") !== "comfortable") process.exit(2);
+if (gallery.nextDensity("wide") !== "compact") process.exit(3);
+if (gallery.DENSITY_KEY !== "gallery-density") process.exit(4);
+
+function element() {
+  const attrs = {};
+  const node = {
+    attrs,
+    value: "",
+    hidden: true,
+    textContent: "",
+    innerHTML: "",
+    className: "",
+    children: [],
+    listeners: {},
+    setAttribute(key, value) { attrs[key] = value; },
+    getAttribute(key) { return attrs[key]; },
+    addEventListener(type, fn) { node.listeners[type] = fn; },
+    appendChild(child) { node.children.push(child); },
+    querySelectorAll() { return node.children; }
+  };
+  return node;
+}
+const ids = ["search", "filters", "cards", "empty", "count", "theme-toggle", "lang-toggle", "density-toggle", "eyebrow", "title", "lede", "search-label", "footer-link"];
+function mountWith(storage) {
+  const nodes = {};
+  ids.forEach((id) => { nodes[id] = element(); });
+  const doc = {
+    location: { hash: "" },
+    documentElement: element(),
+    defaultView: {
+      localStorage: {
+        getItem(key) { return Object.prototype.hasOwnProperty.call(storage, key) ? storage[key] : null; },
+        setItem(key, value) { storage[key] = value; }
+      },
+      matchMedia() { return { matches: false }; }
+    },
+    getElementById(id) { return nodes[id]; },
+    createElement() { return element(); }
+  };
+  gallery.mount(doc);
+  return { nodes, doc };
+}
+const fresh = mountWith({});
+if (fresh.doc.documentElement.getAttribute("data-density") !== "comfortable") process.exit(5);
+if (fresh.nodes["density-toggle"].textContent !== "紧凑") process.exit(6);
+if (fresh.nodes["density-toggle"].getAttribute("aria-pressed") !== "false") process.exit(7);
+fresh.nodes["density-toggle"].listeners.click();
+if (fresh.doc.documentElement.getAttribute("data-density") !== "compact") process.exit(8);
+if (fresh.nodes["density-toggle"].textContent !== "舒适") process.exit(9);
+if (fresh.nodes["density-toggle"].getAttribute("aria-pressed") !== "true") process.exit(10);
+const storage = {};
+storage[gallery.DENSITY_KEY] = "compact";
+const restored = mountWith(storage);
+if (restored.doc.documentElement.getAttribute("data-density") !== "compact") process.exit(11);
+if (restored.nodes["density-toggle"].textContent !== "舒适") process.exit(12);
+restored.nodes["lang-toggle"].listeners.click();
+if (restored.nodes["density-toggle"].textContent !== "Comfortable") process.exit(13);
+if (restored.doc.documentElement.lang !== "en") process.exit(14);
+restored.nodes["density-toggle"].listeners.click();
+if (storage[gallery.DENSITY_KEY] !== "comfortable") process.exit(15);
+if (restored.nodes["density-toggle"].textContent !== "Compact") process.exit(16);
+if (restored.doc.documentElement.getAttribute("data-density") !== "comfortable") process.exit(17);
+"""
+    subprocess.check_call(["node", "-e", script], cwd=ROOT)
+
+
 def test_static_pages_load():
     html = (ROOT / "index.html").read_text(encoding="utf-8")
     for marker in ('id="search"', 'id="filters"', 'id="theme-toggle"', 'id="lang-toggle"', 'id="favorites-toggle"', 'id="sort-toggle"', 'id="share-filter"', 'id="export-favorites"', 'id="clear-filters"', 'id="permalink"', 'id="kbd-hint"', 'id="cards"', 'src="js/gallery.js"', 'href="css/gallery.css"'):

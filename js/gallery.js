@@ -400,7 +400,7 @@ const COPY = {
     html: "zh-CN",
     eyebrow: "静态画廊",
     title: "好看的静态 HTML",
-    lede: "按用途筛选、搜索项目，收藏条目，按名称或收录顺序排列，切换深色背景或中英文界面。可以一次清除用途、关键词和只看收藏。地址栏会记下当前筛选，复制链接就能打开同一组结果。条目与各 Markdown 页一致，卡片链到原仓库。",
+    lede: "按用途筛选、搜索项目，收藏条目，按名称或收录顺序排列，切换深色背景或中英文界面。卡片可以在紧凑和舒适两种密度之间切换。可以一次清除用途、关键词和只看收藏。地址栏会记下当前筛选，复制链接就能打开同一组结果。条目与各 Markdown 页一致，卡片链到原仓库。",
     favoritesOnly: "只看收藏",
     favoritesAll: "显示全部",
     starOn: "已收藏",
@@ -429,6 +429,8 @@ const COPY = {
     kbd: "方向键移动，回车打开，F 收藏，/ 搜索",
     themeToDark: "深色",
     themeToLight: "浅色",
+    densityToCompact: "紧凑",
+    densityToComfortable: "舒适",
     look: "先看 ",
     footer: "返回目录说明"
   },
@@ -436,7 +438,7 @@ const COPY = {
     html: "en",
     eyebrow: "Static gallery",
     title: "Static HTML gallery",
-    lede: "Filter by purpose, search projects, save favorites, sort by name or listed order, and switch the dark background or the interface language. One button clears the purpose, the keyword, and the favorites-only view. The address bar keeps the current filter, so the link reopens the same result. Entries match the Markdown pages. Cards link to the original repositories.",
+    lede: "Filter by purpose, search projects, save favorites, sort by name or listed order, and switch the dark background or the interface language. Cards can switch between a compact density and a comfortable one. One button clears the purpose, the keyword, and the favorites-only view. The address bar keeps the current filter, so the link reopens the same result. Entries match the Markdown pages. Cards link to the original repositories.",
     favoritesOnly: "Favorites",
     favoritesAll: "Show all",
     starOn: "Saved",
@@ -465,6 +467,8 @@ const COPY = {
     kbd: "Arrow keys move, Enter opens, F saves, / searches",
     themeToDark: "Dark",
     themeToLight: "Light",
+    densityToCompact: "Compact",
+    densityToComfortable: "Comfortable",
     look: "Start with ",
     footer: "Back to the index"
   }
@@ -694,6 +698,12 @@ function nextTheme(current) {
   return current === "dark" ? "light" : "dark";
 }
 
+const DENSITY_KEY = "gallery-density";
+
+function nextDensity(current) {
+  return current === "compact" ? "comfortable" : "compact";
+}
+
 const SORT_KEY = "gallery-sort";
 
 function nextSort(current) {
@@ -738,6 +748,7 @@ function mount(doc) {
   const empty = doc.getElementById("empty");
   const count = doc.getElementById("count");
   const toggle = doc.getElementById("theme-toggle");
+  const densityToggle = doc.getElementById("density-toggle");
   const langToggle = doc.getElementById("lang-toggle");
   const favToggle = doc.getElementById("favorites-toggle");
   const sortToggle = doc.getElementById("sort-toggle");
@@ -757,6 +768,7 @@ function mount(doc) {
   let sortMode = parsedHash.sort || (openedWithHash ? "catalog" : initialSort());
   let favoritesOnly = parsedHash.favoritesOnly;
   let favorites = [];
+  let density = initialDensity();
   let writtenHash = null;
   let shownNames = [];
   let activeIndex = -1;
@@ -855,6 +867,12 @@ function mount(doc) {
     }
     if (kbdHint) {
       kbdHint.textContent = copy.kbd;
+    }
+    const compact = density === "compact";
+    rootEl.setAttribute("data-density", compact ? "compact" : "comfortable");
+    if (densityToggle) {
+      densityToggle.textContent = compact ? copy.densityToComfortable : copy.densityToCompact;
+      densityToggle.setAttribute("aria-pressed", compact ? "true" : "false");
     }
     const hash = buildFilterHash({ tag: tag, query: query, favoritesOnly: favoritesOnly, sort: sortMode });
     const url = shareUrl(doc.location, { tag: tag, query: query, favoritesOnly: favoritesOnly, sort: sortMode });
@@ -1123,6 +1141,17 @@ function mount(doc) {
       applyTheme(nextTheme(current));
     });
   }
+  if (densityToggle) {
+    densityToggle.addEventListener("click", function () {
+      density = nextDensity(density);
+      try {
+        doc.defaultView.localStorage.setItem(DENSITY_KEY, density);
+      } catch (error) {
+        /* 隐私模式可能拒绝写入，当前页面仍切换密度。 */
+      }
+      render();
+    });
+  }
   if (langToggle) {
     langToggle.addEventListener("click", function () {
       applyLang(nextLang(lang));
@@ -1178,6 +1207,18 @@ function mount(doc) {
     return "zh";
   }
 
+  function initialDensity() {
+    try {
+      const saved = doc.defaultView.localStorage.getItem(DENSITY_KEY);
+      if (saved === "compact" || saved === "comfortable") {
+        return saved;
+      }
+    } catch (error) {
+      /* 读不到已保存的密度时，使用舒适间距。 */
+    }
+    return "comfortable";
+  }
+
   function initialSort() {
     try {
       const saved = doc.defaultView.localStorage.getItem(SORT_KEY);
@@ -1192,7 +1233,7 @@ function mount(doc) {
 }
 
 if (typeof module === "object" && module.exports) {
-  module.exports = { PROJECTS: PROJECTS, TAGS: TAGS, COPY: COPY, visible: visible, selectedTag: selectedTag, parseFilterHash: parseFilterHash, buildFilterHash: buildFilterHash, filtersActive: filtersActive, shareUrl: shareUrl, focusStep: focusStep, typingInField: typingInField, favoritesExport: favoritesExport, EXPORT_NAME: EXPORT_NAME, nextTheme: nextTheme, nextLang: nextLang, nextSort: nextSort, sortProjects: sortProjects, SORT_KEY: SORT_KEY, FAVORITES_KEY: FAVORITES_KEY, parseFavorites: parseFavorites, toggleFavorite: toggleFavorite, mount: mount };
+  module.exports = { PROJECTS: PROJECTS, TAGS: TAGS, COPY: COPY, visible: visible, selectedTag: selectedTag, parseFilterHash: parseFilterHash, buildFilterHash: buildFilterHash, filtersActive: filtersActive, shareUrl: shareUrl, focusStep: focusStep, typingInField: typingInField, favoritesExport: favoritesExport, EXPORT_NAME: EXPORT_NAME, nextTheme: nextTheme, nextLang: nextLang, nextSort: nextSort, nextDensity: nextDensity, sortProjects: sortProjects, SORT_KEY: SORT_KEY, DENSITY_KEY: DENSITY_KEY, FAVORITES_KEY: FAVORITES_KEY, parseFavorites: parseFavorites, toggleFavorite: toggleFavorite, mount: mount };
 }
 
 if (typeof document !== "undefined") {

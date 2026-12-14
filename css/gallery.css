@@ -85,7 +85,7 @@ h1 {
 
 .actions { display: flex; gap: 8px; flex: none; }
 
-#filters button, #theme-toggle, #lang-toggle, #favorites-toggle, #sort-toggle, #share-filter, #export-favorites, #clear-filters, .star {
+#filters button, #theme-toggle, #lang-toggle, #favorites-toggle, #sort-toggle, #share-filter, #export-favorites, #clear-filters, #density-toggle, .star {
   border: 1px solid var(--line);
   background: transparent;
   color: var(--ink);
@@ -94,7 +94,7 @@ h1 {
   cursor: pointer;
 }
 
-#filters button.on, #theme-toggle[aria-pressed="true"], #lang-toggle[aria-pressed="true"], #favorites-toggle[aria-pressed="true"], #sort-toggle[aria-pressed="true"], .star[aria-pressed="true"] {
+#filters button.on, #theme-toggle[aria-pressed="true"], #lang-toggle[aria-pressed="true"], #favorites-toggle[aria-pressed="true"], #sort-toggle[aria-pressed="true"], #density-toggle[aria-pressed="true"], .star[aria-pressed="true"] {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--accent-ink);
@@ -196,6 +196,20 @@ code {
   clip: rect(0, 0, 0, 0);
   border: 0;
 }
+
+:root[data-density="compact"] #cards {
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 8px;
+}
+
+:root[data-density="compact"] .card {
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+
+:root[data-density="compact"] .card h2 { font-size: 16px; }
+
+:root[data-density="compact"] .card p { margin: 4px 0 0; }
 
 @media (max-width: 640px) {
   .top { display: block; }
