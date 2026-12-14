@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>好看的静态 HTML</title>
+  <link rel="stylesheet" href="css/gallery.css">
+</head>
+<body>
+  <header class="top">
+    <div>
+      <p class="eyebrow">静态画廊</p>
+      <h1>好看的静态 HTML</h1>
+      <p class="lede">按用途筛选、搜索项目，或切换深色背景。条目与各 Markdown 页一致，卡片链到原仓库。</p>
+    </div>
+    <button type="button" id="theme-toggle" aria-pressed="false">深色</button>
+  </header>
+  <div class="toolbar">
+    <label class="search">
+      <span class="visually-hidden">搜索项目</span>
+      <input id="search" type="search" placeholder="搜索项目、用途或地址" autocomplete="off">
+    </label>
+    <div id="filters" role="group" aria-label="按用途筛选"></div>
+  </div>
+  <p id="count" aria-live="polite"></p>
+  <div id="cards"></div>
+  <p id="empty" hidden>没有符合条件的项目。</p>
+  <noscript>
+    <p>需要启用 JavaScript 才能筛选和显示卡片。分类说明仍可直接打开 <a href="README.md">README.md</a>。</p>
+  </noscript>
+  <footer>
+    <a href="README.md">返回目录说明</a>
+  </footer>
+  <script src="js/gallery.js"></script>
+</body>
+</html>

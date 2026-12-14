@@ -1,0 +1,548 @@
+const PROJECTS = [
+  {
+    "name": "Agency",
+    "use": "工作室、服务介绍，带导航、作品格和联系区",
+    "look": "`dist/index.html`、`dist/css/styles.css`（源码在 `src/`）",
+    "url": "https://github.com/StartBootstrap/startbootstrap-agency",
+    "tag": "landing",
+    "badge": "模板"
+  },
+  {
+    "name": "Creative",
+    "use": "更紧凑的作品展示单页",
+    "look": "`dist/index.html`（源码在 `src/`）",
+    "url": "https://github.com/StartBootstrap/startbootstrap-creative",
+    "tag": "landing",
+    "badge": "模板"
+  },
+  {
+    "name": "Grayscale",
+    "use": "全屏图片背景的单页",
+    "look": "`dist/index.html`（源码在 `src/`）",
+    "url": "https://github.com/StartBootstrap/startbootstrap-grayscale",
+    "tag": "landing",
+    "badge": "模板"
+  },
+  {
+    "name": "New Age",
+    "use": "应用下载、功能点介绍",
+    "look": "`dist/index.html`（源码在 `src/`）",
+    "url": "https://github.com/StartBootstrap/startbootstrap-new-age",
+    "tag": "landing",
+    "badge": "模板"
+  },
+  {
+    "name": "Clean Blog",
+    "use": "文章列表和文章页",
+    "look": "`dist/index.html`（源码在 `src/`）",
+    "url": "https://github.com/StartBootstrap/startbootstrap-clean-blog",
+    "tag": "landing",
+    "badge": "模板"
+  },
+  {
+    "name": "Tourly",
+    "use": "旅游目的地卡片和预订区",
+    "look": "仓库根目录的 HTML 与 CSS",
+    "url": "https://github.com/codewithsadee/tourly",
+    "tag": "landing",
+    "badge": "模板"
+  },
+  {
+    "name": "Grilli",
+    "use": "餐厅菜单和订座",
+    "look": "仓库根目录的 HTML 与 CSS",
+    "url": "https://github.com/codewithsadee/grilli",
+    "tag": "landing",
+    "badge": "模板"
+  },
+  {
+    "name": "Tailwind Landing Page",
+    "use": "用 Tailwind 写的产品落地页",
+    "look": "`index.html`",
+    "url": "https://github.com/tailwindtoolbox/Landing-Page",
+    "tag": "landing",
+    "badge": "模板"
+  },
+  {
+    "name": "Cruip Tailwind landing",
+    "use": "另一套 Tailwind 落地页结构",
+    "look": "`app/page.tsx`，本地用 `pnpm dev`",
+    "url": "https://github.com/cruip/tailwind-landing-page-template",
+    "tag": "landing",
+    "badge": "需要构建"
+  },
+  {
+    "name": "Freelancer",
+    "use": "自由职业者单页：技能、作品、联系",
+    "look": "`dist/index.html`（源码在 `src/`）",
+    "url": "https://github.com/StartBootstrap/startbootstrap-freelancer",
+    "tag": "portfolio",
+    "badge": "模板"
+  },
+  {
+    "name": "vCard",
+    "use": "侧边身份卡加内容区的个人页",
+    "look": "仓库根目录 HTML",
+    "url": "https://github.com/codewithsadee/vcard-personal-portfolio",
+    "tag": "portfolio",
+    "badge": "模板"
+  },
+  {
+    "name": "Alexa",
+    "use": "响应式作品集，分区明确",
+    "look": "`index.html` 与对应 CSS",
+    "url": "https://github.com/bedimcode/responsive-portfolio-website-Alexa",
+    "tag": "portfolio",
+    "badge": "模板"
+  },
+  {
+    "name": "Dev Portfolio",
+    "use": "开发者简历式单页",
+    "look": "`src/pages/index.astro`",
+    "url": "https://github.com/ryanfitzgerald/devportfolio",
+    "tag": "portfolio",
+    "badge": "需要构建"
+  },
+  {
+    "name": "awesome-portfolio-websites",
+    "use": "作品集清单，用来挑风格，不是单一模板",
+    "look": "列表 README",
+    "url": "https://github.com/smaranjitghose/awesome-portfolio-websites",
+    "tag": "portfolio",
+    "badge": "清单"
+  },
+  {
+    "name": "developer-portfolios",
+    "use": "真实开发者站点收集，用来看别人怎么排内容",
+    "look": "README 里的站点列表",
+    "url": "https://github.com/emmabostian/developer-portfolios",
+    "tag": "portfolio",
+    "badge": "清单"
+  },
+  {
+    "name": "portfolio-ideas",
+    "use": "按风格整理的作品集灵感",
+    "look": "README",
+    "url": "https://github.com/Evavic44/portfolio-ideas",
+    "tag": "portfolio",
+    "badge": "清单"
+  },
+  {
+    "name": "SB Admin 2",
+    "use": "Bootstrap 后台，页面种类多",
+    "look": "`index.html`、`css/sb-admin-2.css`",
+    "url": "https://github.com/StartBootstrap/startbootstrap-sb-admin-2",
+    "tag": "admin",
+    "badge": "模板"
+  },
+  {
+    "name": "AdminLTE",
+    "use": "完整的后台皮肤和大量示例页",
+    "look": "`index.html`、`dist/`",
+    "url": "https://github.com/ColorlibHQ/AdminLTE",
+    "tag": "admin",
+    "badge": "模板"
+  },
+  {
+    "name": "Gentelella",
+    "use": "另一套经典 Bootstrap 后台",
+    "look": "`production/` 里的 HTML",
+    "url": "https://github.com/ColorlibHQ/gentelella",
+    "tag": "admin",
+    "badge": "模板"
+  },
+  {
+    "name": "Gentelella 镜像维护版",
+    "use": "同上主题的另一个维护仓库，改之前先看哪边还在更新",
+    "look": "`production/` 里的 HTML",
+    "url": "https://github.com/puikinsh/gentelella",
+    "tag": "admin",
+    "badge": "模板"
+  },
+  {
+    "name": "Adminator",
+    "use": "更轻的后台壳",
+    "look": "`src/` 或根目录入口 HTML",
+    "url": "https://github.com/puikinsh/Adminator-admin-dashboard",
+    "tag": "admin",
+    "badge": "模板"
+  },
+  {
+    "name": "Tabler",
+    "use": "现在仍在更新的控制台界面",
+    "look": "文档与 `core/`、示例页",
+    "url": "https://github.com/tabler/tabler",
+    "tag": "admin",
+    "badge": "模板"
+  },
+  {
+    "name": "Material Dashboard",
+    "use": "Material 风格的卡片和图表页",
+    "look": "示例 HTML",
+    "url": "https://github.com/creativetimofficial/material-dashboard",
+    "tag": "admin",
+    "badge": "模板"
+  },
+  {
+    "name": "Argon Dashboard",
+    "use": "另一套 Creative Tim 后台皮肤",
+    "look": "示例 HTML",
+    "url": "https://github.com/creativetimofficial/argon-dashboard",
+    "tag": "admin",
+    "badge": "模板"
+  },
+  {
+    "name": "Datta Able",
+    "use": "Bootstrap 后台，侧栏和组件页齐",
+    "look": "根目录 HTML",
+    "url": "https://github.com/codedthemes/datta-able-bootstrap-dashboard",
+    "tag": "admin",
+    "badge": "模板"
+  },
+  {
+    "name": "Blur Admin",
+    "use": "Angular 时代的后台视觉，适合参考布局密度",
+    "look": "README 里的运行方式",
+    "url": "https://github.com/akveo/blur-admin",
+    "tag": "admin",
+    "badge": "需要构建"
+  },
+  {
+    "name": "AOS",
+    "use": "元素滚进视口时出现",
+    "look": "README 的 HTML 属性",
+    "url": "https://github.com/michalsnik/aos",
+    "tag": "motion",
+    "badge": "动效库"
+  },
+  {
+    "name": "Animate.css",
+    "use": "给元素加现成的进入、强调动画类名",
+    "look": "README 的类名表",
+    "url": "https://github.com/animate-css/animate.css",
+    "tag": "motion",
+    "badge": "动效库"
+  },
+  {
+    "name": "fullPage.js",
+    "use": "整屏翻页",
+    "look": "示例 HTML",
+    "url": "https://github.com/alvarotrigo/fullPage.js",
+    "tag": "motion",
+    "badge": "动效库"
+  },
+  {
+    "name": "Swiper",
+    "use": "轮播、卡片滑动",
+    "look": "`demos/`",
+    "url": "https://github.com/nolimits4web/swiper",
+    "tag": "motion",
+    "badge": "动效库"
+  },
+  {
+    "name": "particles.js",
+    "use": "背景粒子",
+    "look": "README 的初始化示例",
+    "url": "https://github.com/VincentGarreau/particles.js",
+    "tag": "motion",
+    "badge": "动效库"
+  },
+  {
+    "name": "Locomotive Scroll",
+    "use": "平滑滚动和基于滚动的位移",
+    "look": "文档示例",
+    "url": "https://github.com/locomotivemtl/locomotive-scroll",
+    "tag": "motion",
+    "badge": "动效库"
+  },
+  {
+    "name": "Lenis",
+    "use": "更轻的平滑滚动",
+    "look": "README",
+    "url": "https://github.com/darkroomengineering/lenis",
+    "tag": "motion",
+    "badge": "动效库"
+  },
+  {
+    "name": "50 Projects 50 Days",
+    "use": "五十个独立小页面：表单、动画、小工具",
+    "look": "按天数分的目录，每个目录一个 `index.html`",
+    "url": "https://github.com/bradtraversy/50projects50days",
+    "tag": "practice",
+    "badge": "模板"
+  },
+  {
+    "name": "10 Projects in 1 Hour",
+    "use": "十个更快的小页面",
+    "look": "各项目目录",
+    "url": "https://github.com/florinpop17/10-projects-1-hour",
+    "tag": "practice",
+    "badge": "模板"
+  },
+  {
+    "name": "JavaScript Basic Projects",
+    "use": "菜单、倒计时、滑块等基础交互",
+    "look": "各项目目录的 `index.html`",
+    "url": "https://github.com/john-smilga/javascript-basic-projects",
+    "tag": "practice",
+    "badge": "模板"
+  },
+  {
+    "name": "30 seconds of CSS",
+    "use": "一段一段能复制的 CSS 效果",
+    "look": "`snippets/`",
+    "url": "https://github.com/30-seconds/30-seconds-of-css",
+    "tag": "practice",
+    "badge": "片段"
+  },
+  {
+    "name": "website-templates",
+    "use": "大量静态模板合集，质量不齐，用来翻风格",
+    "look": "按模板分的目录",
+    "url": "https://github.com/learning-zone/website-templates",
+    "tag": "practice",
+    "badge": "合集"
+  },
+  {
+    "name": "HTML5 Boilerplate",
+    "use": "一个干净的 HTML 起点：目录、缓存、基础标签",
+    "look": "`dist/index.html` 或文档指定的入口",
+    "url": "https://github.com/h5bp/html5-boilerplate",
+    "tag": "css",
+    "badge": "组件库"
+  },
+  {
+    "name": "Bootstrap",
+    "use": "栅格、导航、卡片、表单",
+    "look": "`site/` 文档，或从落地页模板反看类名",
+    "url": "https://github.com/twbs/bootstrap",
+    "tag": "css",
+    "badge": "组件库"
+  },
+  {
+    "name": "Bulma",
+    "use": "只靠类名的 Flex 布局组件",
+    "look": "文档里的示例 HTML",
+    "url": "https://github.com/jgthms/bulma",
+    "tag": "css",
+    "badge": "组件库"
+  },
+  {
+    "name": "Pico",
+    "use": "几乎不写类名的语义化样式",
+    "look": "README 的示例页",
+    "url": "https://github.com/picocss/pico",
+    "tag": "css",
+    "badge": "组件库"
+  },
+  {
+    "name": "Milligram",
+    "use": "很小的一套基础样式",
+    "look": "README",
+    "url": "https://github.com/milligram/milligram",
+    "tag": "css",
+    "badge": "组件库"
+  },
+  {
+    "name": "Skeleton",
+    "use": "只有栅格和少量按钮、表单的轻量样式",
+    "look": "README 和 `css/skeleton.css`",
+    "url": "https://github.com/dhg/Skeleton",
+    "tag": "css",
+    "badge": "组件库"
+  },
+  {
+    "name": "Pure",
+    "use": "分模块的轻量 CSS",
+    "look": "各模块 README",
+    "url": "https://github.com/pure-css/pure",
+    "tag": "css",
+    "badge": "组件库"
+  },
+  {
+    "name": "Normalize.css",
+    "use": "只重置浏览器默认样式，不提供组件",
+    "look": "README 和 `normalize.css`",
+    "url": "https://github.com/necolas/normalize.css",
+    "tag": "css",
+    "badge": "组件库"
+  },
+  {
+    "name": "DaisyUI",
+    "use": "在 Tailwind 上加现成组件类",
+    "look": "组件文档",
+    "url": "https://github.com/saadeghi/daisyui",
+    "tag": "css",
+    "badge": "组件库"
+  },
+  {
+    "name": "Flowbite",
+    "use": "Tailwind 组件和示例页",
+    "look": "示例 HTML",
+    "url": "https://github.com/themesberg/flowbite",
+    "tag": "css",
+    "badge": "组件库"
+  },
+  {
+    "name": "MDB UI Kit",
+    "use": "Bootstrap 上的材料和示例页",
+    "look": "示例目录",
+    "url": "https://github.com/mdbootstrap/mdb-ui-kit",
+    "tag": "css",
+    "badge": "组件库"
+  }
+];
+
+const TAGS = [
+  ["all", "全部"],
+  ["landing", "落地页"],
+  ["portfolio", "作品集"],
+  ["admin", "后台"],
+  ["motion", "动效"],
+  ["practice", "练习"],
+  ["css", "骨架"]
+];
+
+function visible(project, query, tag) {
+  if (tag && tag !== "all" && project.tag !== tag) {
+    return false;
+  }
+  const needle = String(query || "").trim().toLowerCase();
+  if (!needle) {
+    return true;
+  }
+  const haystack = [project.name, project.use, project.look, project.url, project.badge, project.tag]
+    .join("\n")
+    .toLowerCase();
+  return haystack.indexOf(needle) !== -1;
+}
+
+function selectedTag(hash) {
+  const value = String(hash || "").replace(/^#/, "");
+  const known = TAGS.map(function (item) { return item[0]; });
+  if (known.indexOf(value) >= 0 && value !== "all") {
+    return value;
+  }
+  return "all";
+}
+
+function nextTheme(current) {
+  return current === "dark" ? "light" : "dark";
+}
+
+function escapeHtml(value) {
+  return String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+const BADGE_CLASS = {
+  "模板": "template",
+  "需要构建": "build",
+  "清单": "list",
+  "合集": "collection",
+  "片段": "snippet",
+  "动效库": "motion",
+  "组件库": "kit"
+};
+
+function mount(doc) {
+  const search = doc.getElementById("search");
+  const filters = doc.getElementById("filters");
+  const cards = doc.getElementById("cards");
+  const empty = doc.getElementById("empty");
+  const count = doc.getElementById("count");
+  const toggle = doc.getElementById("theme-toggle");
+  const rootEl = doc.documentElement;
+  let tag = selectedTag(doc.location && doc.location.hash);
+  let query = "";
+
+  function applyTheme(theme) {
+    rootEl.setAttribute("data-theme", theme);
+    const dark = theme === "dark";
+    toggle.setAttribute("aria-pressed", dark ? "true" : "false");
+    toggle.textContent = dark ? "浅色" : "深色";
+    try {
+      doc.defaultView.localStorage.setItem("gallery-theme", theme);
+    } catch (error) {
+      /* 隐私模式可能拒绝写入，页面仍切换当前主题。 */
+    }
+  }
+
+  function initialTheme() {
+    try {
+      const saved = doc.defaultView.localStorage.getItem("gallery-theme");
+      if (saved === "dark" || saved === "light") {
+        return saved;
+      }
+    } catch (error) {
+      /* 读不到已保存的主题时，跟随系统。 */
+    }
+    if (doc.defaultView.matchMedia && doc.defaultView.matchMedia("(prefers-color-scheme: dark)").matches) {
+      return "dark";
+    }
+    return "light";
+  }
+
+  TAGS.forEach(function (item) {
+    const button = doc.createElement("button");
+    button.type = "button";
+    button.textContent = item[1];
+    button.setAttribute("data-tag", item[0]);
+    button.addEventListener("click", function () {
+      tag = item[0];
+      if (doc.location && doc.location.hash !== undefined) {
+        doc.location.hash = item[0] === "all" ? "" : item[0];
+      }
+      render();
+    });
+    filters.appendChild(button);
+  });
+
+  function render() {
+    const shown = PROJECTS.filter(function (project) {
+      return visible(project, query, tag);
+    });
+    filters.querySelectorAll("button").forEach(function (button) {
+      const on = button.getAttribute("data-tag") === tag;
+      button.className = on ? "on" : "";
+      button.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    count.textContent = "显示 " + shown.length + " / " + PROJECTS.length;
+    empty.hidden = shown.length !== 0;
+    cards.innerHTML = shown.map(function (project) {
+      const kind = BADGE_CLASS[project.badge] || "template";
+      return (
+        '<article class="card">' +
+        '<div class="card-top"><h2><a href="' + escapeHtml(project.url) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(project.name) + "</a></h2>" +
+        '<span class="badge ' + kind + '">' + escapeHtml(project.badge) + "</span></div>" +
+        "<p>" + escapeHtml(project.use) + "</p>" +
+        '<p class="look">先看 <code>' + escapeHtml(project.look) + "</code></p>" +
+        "</article>"
+      );
+    }).join("");
+  }
+
+  search.addEventListener("input", function () {
+    query = search.value;
+    render();
+  });
+  toggle.addEventListener("click", function () {
+    const current = rootEl.getAttribute("data-theme") === "dark" ? "dark" : "light";
+    applyTheme(nextTheme(current));
+  });
+  applyTheme(initialTheme());
+  render();
+}
+
+if (typeof module === "object" && module.exports) {
+  module.exports = { PROJECTS: PROJECTS, TAGS: TAGS, visible: visible, selectedTag: selectedTag, nextTheme: nextTheme, mount: mount };
+}
+
+if (typeof document !== "undefined") {
+  document.addEventListener("DOMContentLoaded", function () {
+    mount(document);
+  });
+}
