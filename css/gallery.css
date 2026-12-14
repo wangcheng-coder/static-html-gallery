@@ -86,7 +86,7 @@ h1 {
 
 .actions { display: flex; gap: 8px; flex: none; }
 
-#filters button, #theme-toggle, #lang-toggle, #favorites-toggle, #sort-toggle, #shuffle, #share-filter, #export-favorites, #import-favorites, #clear-filters, #density-toggle, #spotlight, #print-page, .star, .copy-link {
+#filters button, #theme-toggle, #lang-toggle, #favorites-toggle, #sort-toggle, #shuffle, #hide-archived, #share-filter, #export-favorites, #import-favorites, #clear-filters, #density-toggle, #spotlight, #print-page, .star, .copy-link {
   border: 1px solid var(--line);
   background: transparent;
   color: var(--ink);
@@ -95,7 +95,7 @@ h1 {
   cursor: pointer;
 }
 
-#filters button.on, #theme-toggle[aria-pressed="true"], #lang-toggle[aria-pressed="true"], #favorites-toggle[aria-pressed="true"], #sort-toggle[aria-pressed="true"], #shuffle[aria-pressed="true"], #density-toggle[aria-pressed="true"], .star[aria-pressed="true"] {
+#filters button.on, #theme-toggle[aria-pressed="true"], #lang-toggle[aria-pressed="true"], #favorites-toggle[aria-pressed="true"], #sort-toggle[aria-pressed="true"], #shuffle[aria-pressed="true"], #hide-archived[aria-pressed="true"], #density-toggle[aria-pressed="true"], .star[aria-pressed="true"] {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--accent-ink);

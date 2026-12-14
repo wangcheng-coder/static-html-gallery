@@ -11,7 +11,7 @@
     <div>
       <p class="eyebrow" id="eyebrow">静态画廊</p>
       <h1 id="title">好看的静态 HTML</h1>
-      <p class="lede" id="lede">按用途筛选、搜索项目，收藏条目，按名称或收录顺序排列，切换深色背景或中英文界面。卡片可以在紧凑和舒适两种密度之间切换，也可以随机点亮当前结果里的一张。卡片最小宽度可以用滑块从 180 调到 400，选择记在本机，紧凑密度只改内边距。每张卡片可以复制自己的仓库地址。可以打乱当前结果的顺序，再按名称或收录会回到原来的排序。打印时只留下标题和卡片，并带上仓库地址。打开过的条目留在本机，最多五条。收藏 JSON 可以再导入，未知名称会跳过，已经在名单里的不重复。可以一次清除用途、关键词和只看收藏。地址栏会记下当前筛选，复制链接就能打开同一组结果。条目与各 Markdown 页一致，卡片链到原仓库。</p>
+      <p class="lede" id="lede">按用途筛选、搜索项目，收藏条目，按名称或收录顺序排列，切换深色背景或中英文界面。卡片可以在紧凑和舒适两种密度之间切换，也可以随机点亮当前结果里的一张。卡片最小宽度可以用滑块从 180 调到 400，选择记在本机，紧凑密度只改内边距。每张卡片可以复制自己的仓库地址。可以打乱当前结果的顺序，再按名称或收录会回到原来的排序。可以藏起归档条目，选择记在本机。打印时只留下标题和卡片，并带上仓库地址。打开过的条目留在本机，最多五条。收藏 JSON 可以再导入，未知名称会跳过，已经在名单里的不重复。可以一次清除用途、关键词和只看收藏。地址栏会记下当前筛选，复制链接就能打开同一组结果。条目与各 Markdown 页一致，卡片链到原仓库。</p>
     </div>
     <div class="actions">
       <button type="button" id="favorites-toggle" aria-pressed="false">只看收藏</button>
@@ -28,6 +28,7 @@
     </label>
     <button type="button" id="sort-toggle" aria-pressed="false">按名称</button>
     <button type="button" id="shuffle" aria-pressed="false">打乱</button>
+    <button type="button" id="hide-archived" aria-pressed="false">隐藏归档</button>
     <button type="button" id="spotlight">随机一条</button>
     <button type="button" id="print-page">打印</button>
     <button type="button" id="share-filter">复制筛选链接</button>

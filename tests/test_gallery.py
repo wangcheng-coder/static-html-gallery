@@ -1414,3 +1414,88 @@ if (nodes.shuffle.textContent !== "Shuffle") process.exit(19);
 if (nodes["shuffle-note"].textContent !== "Nothing to shuffle.") process.exit(20);
 """
     subprocess.check_call(["node", "-e", script], cwd=ROOT)
+
+
+def test_hide_archived_keeps_favorites_and_hash():
+    html = (ROOT / "index.html").read_text(encoding="utf-8")
+    assert 'id="hide-archived"' in html
+    script = r"""
+const gallery = require("./js/gallery.js");
+if (gallery.ARCHIVED.join(",") !== "particles.js,Blur Admin,Gentelella 镜像维护版") process.exit(1);
+if (gallery.isArchived({ name: "particles.js" }) !== true) process.exit(2);
+if (gallery.isArchived({ name: "AOS" }) !== false) process.exit(3);
+if (gallery.isArchived(null) !== false) process.exit(4);
+gallery.ARCHIVED.forEach((name) => {
+  if (!gallery.PROJECTS.some((item) => item.name === name)) process.exit(5);
+});
+
+function element() {
+  const attrs = {};
+  const node = {
+    attrs, value: "", hidden: true, textContent: "", innerHTML: "", className: "", children: [], listeners: {},
+    setAttribute(key, value) { attrs[key] = value; },
+    getAttribute(key) { return attrs[key]; },
+    addEventListener(type, fn) { node.listeners[type] = fn; },
+    appendChild(child) { node.children.push(child); },
+    querySelectorAll() { return node.children; }
+  };
+  return node;
+}
+const ids = ["search", "filters", "cards", "empty", "count", "theme-toggle", "lang-toggle", "hide-archived", "permalink", "favorites-toggle", "eyebrow", "title", "lede", "search-label", "footer-link"];
+const nodes = {};
+ids.forEach((id) => { nodes[id] = element(); });
+const storage = {};
+storage[gallery.FAVORITES_KEY] = JSON.stringify(["particles.js", "AOS"]);
+const replaced = [];
+const doc = {
+  location: { hash: "#motion", href: "https://example.com/index.html#motion" },
+  documentElement: element(),
+  defaultView: {
+    localStorage: {
+      getItem(key) { return Object.prototype.hasOwnProperty.call(storage, key) ? storage[key] : null; },
+      setItem(key, value) { storage[key] = value; }
+    },
+    matchMedia() { return { matches: false }; },
+    history: { replaceState(_s, _t, url) { replaced.push(url); } }
+  },
+  getElementById(id) { return nodes[id]; },
+  createElement() { return element(); }
+};
+gallery.mount(doc);
+if (nodes["hide-archived"].textContent !== "隐藏归档") process.exit(6);
+if (nodes["hide-archived"].getAttribute("aria-pressed") !== "false") process.exit(7);
+if (!nodes.cards.innerHTML.includes("particles.js")) process.exit(8);
+if (!nodes.cards.innerHTML.includes("AOS")) process.exit(9);
+const total = gallery.PROJECTS.length;
+const motion = gallery.PROJECTS.filter((item) => item.tag === "motion").length;
+if (nodes.count.textContent !== "显示 " + motion + " / " + total) process.exit(10);
+nodes["hide-archived"].listeners.click();
+if (storage[gallery.HIDE_ARCHIVED_KEY] !== "1") process.exit(11);
+if (nodes.cards.innerHTML.includes("particles.js")) process.exit(12);
+if (nodes.cards.innerHTML.includes("Blur Admin")) process.exit(13);
+if (!nodes.cards.innerHTML.includes("AOS")) process.exit(14);
+if (!nodes.cards.innerHTML.includes('data-fav="AOS" aria-pressed="true"')) process.exit(15);
+if (nodes.count.textContent !== "显示 " + (motion - 1) + " / " + (total - 3)) process.exit(16);
+if (nodes.permalink.textContent !== "#tag=motion&sort=catalog") process.exit(17);
+if (JSON.parse(storage[gallery.FAVORITES_KEY]).join(",") !== "particles.js,AOS") process.exit(18);
+nodes["lang-toggle"].listeners.click();
+if (nodes["hide-archived"].textContent !== "Show archived") process.exit(19);
+nodes["hide-archived"].listeners.click();
+if (storage[gallery.HIDE_ARCHIVED_KEY] !== "") process.exit(20);
+if (nodes["hide-archived"].textContent !== "Hide archived") process.exit(21);
+if (!nodes.cards.innerHTML.includes("particles.js")) process.exit(22);
+const restoredNodes = {};
+ids.forEach((id) => { restoredNodes[id] = element(); });
+const restored = {
+  location: { hash: "" },
+  documentElement: element(),
+  defaultView: doc.defaultView,
+  getElementById(id) { return restoredNodes[id]; },
+  createElement() { return element(); }
+};
+storage[gallery.HIDE_ARCHIVED_KEY] = "1";
+gallery.mount(restored);
+if (restoredNodes["hide-archived"].getAttribute("aria-pressed") !== "true") process.exit(23);
+if (restoredNodes.cards.innerHTML.includes("Gentelella 镜像维护版")) process.exit(24);
+"""
+    subprocess.check_call(["node", "-e", script], cwd=ROOT)
