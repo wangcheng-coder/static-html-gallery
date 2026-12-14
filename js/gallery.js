@@ -400,7 +400,12 @@ const COPY = {
     html: "zh-CN",
     eyebrow: "静态画廊",
     title: "好看的静态 HTML",
-    lede: "按用途筛选、搜索项目，切换深色背景或中英文界面。条目与各 Markdown 页一致，卡片链到原仓库。",
+    lede: "按用途筛选、搜索项目，收藏条目，切换深色背景或中英文界面。条目与各 Markdown 页一致，卡片链到原仓库。",
+    favoritesOnly: "只看收藏",
+    favoritesAll: "显示全部",
+    starOn: "已收藏",
+    starOff: "收藏",
+    emptyFavorites: "还没有收藏。",
     searchLabel: "搜索项目",
     searchPlaceholder: "搜索项目、用途或地址",
     filtersLabel: "按用途筛选",
@@ -424,7 +429,12 @@ const COPY = {
     html: "en",
     eyebrow: "Static gallery",
     title: "Static HTML gallery",
-    lede: "Filter by purpose, search projects, and switch the dark background or the interface language. Entries match the Markdown pages. Cards link to the original repositories.",
+    lede: "Filter by purpose, search projects, save favorites, and switch the dark background or the interface language. Entries match the Markdown pages. Cards link to the original repositories.",
+    favoritesOnly: "Favorites",
+    favoritesAll: "Show all",
+    starOn: "Saved",
+    starOff: "Save",
+    emptyFavorites: "No favorites yet.",
     searchLabel: "Search projects",
     searchPlaceholder: "Search projects, uses, or URLs",
     filtersLabel: "Filter by purpose",
@@ -448,6 +458,62 @@ const COPY = {
 
 function nextLang(current) {
   return current === "en" ? "zh" : "en";
+}
+
+const FAVORITES_KEY = "gallery-favorites";
+
+function parseFavorites(raw) {
+  if (typeof raw !== "string" || !raw) {
+    return [];
+  }
+  let data;
+  try {
+    data = JSON.parse(raw);
+  } catch (error) {
+    return [];
+  }
+  if (!Array.isArray(data)) {
+    return [];
+  }
+  const seen = {};
+  const names = [];
+  data.forEach(function (item) {
+    if (typeof item !== "string" || seen[item]) {
+      return;
+    }
+    if (!PROJECTS.some(function (project) { return project.name === item; })) {
+      return;
+    }
+    seen[item] = true;
+    names.push(item);
+  });
+  return names;
+}
+
+function toggleFavorite(names, name) {
+  const current = Array.isArray(names) ? names.filter(function (item) { return typeof item === "string"; }) : [];
+  if (!PROJECTS.some(function (project) { return project.name === name; })) {
+    return current;
+  }
+  const index = current.indexOf(name);
+  if (index >= 0) {
+    return current.slice(0, index).concat(current.slice(index + 1));
+  }
+  return current.concat([name]);
+}
+
+function favoriteTarget(target) {
+  let node = target;
+  while (node) {
+    if (node.getAttribute) {
+      const name = node.getAttribute("data-fav");
+      if (name) {
+        return name;
+      }
+    }
+    node = node.parentNode || null;
+  }
+  return "";
 }
 
 function visible(project, query, tag) {
@@ -502,10 +568,18 @@ function mount(doc) {
   const count = doc.getElementById("count");
   const toggle = doc.getElementById("theme-toggle");
   const langToggle = doc.getElementById("lang-toggle");
+  const favToggle = doc.getElementById("favorites-toggle");
   const rootEl = doc.documentElement;
   let tag = selectedTag(doc.location && doc.location.hash);
   let query = "";
   let lang = "zh";
+  let favoritesOnly = false;
+  let favorites = [];
+  try {
+    favorites = parseFavorites(doc.defaultView.localStorage.getItem(FAVORITES_KEY));
+  } catch (error) {
+    favorites = [];
+  }
 
   function setText(id, value) {
     const node = doc.getElementById(id);
@@ -562,8 +636,15 @@ function mount(doc) {
   function render() {
     const copy = COPY[lang];
     const shown = PROJECTS.filter(function (project) {
+      if (favoritesOnly && favorites.indexOf(project.name) < 0) {
+        return false;
+      }
       return visible(project, query, tag);
     });
+    if (favToggle) {
+      favToggle.textContent = favoritesOnly ? copy.favoritesAll : copy.favoritesOnly;
+      favToggle.setAttribute("aria-pressed", favoritesOnly ? "true" : "false");
+    }
     filters.querySelectorAll("button").forEach(function (button) {
       const key = button.getAttribute("data-tag");
       const on = key === tag;
@@ -573,13 +654,20 @@ function mount(doc) {
     });
     count.textContent = copy.count(shown.length, PROJECTS.length);
     empty.hidden = shown.length !== 0;
-    empty.textContent = copy.empty;
+    if (shown.length === 0 && favoritesOnly && !String(query || "").trim()) {
+      empty.textContent = copy.emptyFavorites;
+    } else {
+      empty.textContent = copy.empty;
+    }
     cards.innerHTML = shown.map(function (project) {
       const kind = BADGE_CLASS[project.badge] || "template";
+      const saved = favorites.indexOf(project.name) >= 0;
+      const starText = saved ? copy.starOn : copy.starOff;
       return (
         '<article class="card">' +
         '<div class="card-top"><h2><a href="' + escapeHtml(project.url) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(project.name) + "</a></h2>" +
-        '<span class="badge ' + kind + '">' + escapeHtml(project.badge) + "</span></div>" +
+        '<div class="marks"><button type="button" class="star" data-fav="' + escapeHtml(project.name) + '" aria-pressed="' + (saved ? "true" : "false") + '" aria-label="' + escapeHtml(starText + " " + project.name) + '">' + escapeHtml(starText) + "</button>" +
+        '<span class="badge ' + kind + '">' + escapeHtml(project.badge) + "</span></div></div>" +
         "<p>" + escapeHtml(project.use) + "</p>" +
         '<p class="look">' + escapeHtml(copy.look) + "<code>" + escapeHtml(project.look) + "</code></p>" +
         "</article>"
@@ -633,6 +721,27 @@ function mount(doc) {
       applyLang(nextLang(lang));
     });
   }
+  if (cards && cards.addEventListener) {
+    cards.addEventListener("click", function (event) {
+      const name = favoriteTarget(event && event.target);
+      if (!name) {
+        return;
+      }
+      favorites = toggleFavorite(favorites, name);
+      try {
+        doc.defaultView.localStorage.setItem(FAVORITES_KEY, JSON.stringify(favorites));
+      } catch (error) {
+        /* 隐私模式可能拒绝写入，当前页面仍切换收藏。 */
+      }
+      render();
+    });
+  }
+  if (favToggle) {
+    favToggle.addEventListener("click", function () {
+      favoritesOnly = !favoritesOnly;
+      render();
+    });
+  }
   applyTheme(initialTheme());
   applyLang(initialLang());
 
@@ -650,7 +759,7 @@ function mount(doc) {
 }
 
 if (typeof module === "object" && module.exports) {
-  module.exports = { PROJECTS: PROJECTS, TAGS: TAGS, COPY: COPY, visible: visible, selectedTag: selectedTag, nextTheme: nextTheme, nextLang: nextLang, mount: mount };
+  module.exports = { PROJECTS: PROJECTS, TAGS: TAGS, COPY: COPY, visible: visible, selectedTag: selectedTag, nextTheme: nextTheme, nextLang: nextLang, FAVORITES_KEY: FAVORITES_KEY, parseFavorites: parseFavorites, toggleFavorite: toggleFavorite, mount: mount };
 }
 
 if (typeof document !== "undefined") {

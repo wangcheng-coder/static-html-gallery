@@ -151,7 +151,7 @@ if (nodes.filters.children[0].textContent !== "全部") process.exit(28);
 
 def test_static_pages_load():
     html = (ROOT / "index.html").read_text(encoding="utf-8")
-    for marker in ('id="search"', 'id="filters"', 'id="theme-toggle"', 'id="lang-toggle"', 'id="cards"', 'src="js/gallery.js"', 'href="css/gallery.css"'):
+    for marker in ('id="search"', 'id="filters"', 'id="theme-toggle"', 'id="lang-toggle"', 'id="favorites-toggle"', 'id="cards"', 'src="js/gallery.js"', 'href="css/gallery.css"'):
         assert marker in html
     assert (ROOT / "css" / "gallery.css").stat().st_size > 0
 
@@ -174,5 +174,101 @@ def test_static_pages_load():
                 assert body
         page = urlopen(f"http://127.0.0.1:{port}/index.html").read().decode("utf-8")
         assert "好看的静态 HTML" in page
+        assert 'id="favorites-toggle"' in page
     finally:
         server.shutdown()
+
+
+def test_favorites_stay_in_local_storage():
+    script = r"""
+const gallery = require("./js/gallery.js");
+if (gallery.parseFavorites("nope").length !== 0) process.exit(1);
+if (gallery.parseFavorites('{"a":1}').length !== 0) process.exit(2);
+const parsed = gallery.parseFavorites(JSON.stringify(["Skeleton", "nope", "Skeleton", 1]));
+if (parsed.length !== 1 || parsed[0] !== "Skeleton") process.exit(3);
+const added = gallery.toggleFavorite(parsed, "Pico");
+if (added.join(",") !== "Skeleton,Pico") process.exit(4);
+const removed = gallery.toggleFavorite(added, "Skeleton");
+if (removed.join(",") !== "Pico") process.exit(5);
+if (gallery.toggleFavorite(removed, "not-a-project").join(",") !== "Pico") process.exit(6);
+
+function element() {
+  const attrs = {};
+  const node = {
+    attrs,
+    value: "",
+    hidden: true,
+    textContent: "",
+    innerHTML: "",
+    className: "",
+    children: [],
+    listeners: {},
+    setAttribute(key, value) { attrs[key] = value; },
+    getAttribute(key) { return attrs[key]; },
+    addEventListener(type, fn) { node.listeners[type] = fn; },
+    appendChild(child) { node.children.push(child); },
+    querySelectorAll() { return node.children; }
+  };
+  return node;
+}
+const ids = ["search", "filters", "cards", "empty", "count", "theme-toggle", "lang-toggle", "favorites-toggle", "eyebrow", "title", "lede", "search-label", "footer-link"];
+const nodes = {};
+ids.forEach((id) => { nodes[id] = element(); });
+const storage = {};
+storage[gallery.FAVORITES_KEY] = JSON.stringify(["Skeleton", "missing"]);
+const doc = {
+  location: { hash: "#css" },
+  documentElement: element(),
+  defaultView: {
+    localStorage: {
+      getItem(key) { return Object.prototype.hasOwnProperty.call(storage, key) ? storage[key] : null; },
+      setItem(key, value) { storage[key] = value; }
+    },
+    matchMedia() { return { matches: false }; }
+  },
+  getElementById(id) { return nodes[id]; },
+  createElement() { return element(); }
+};
+gallery.mount(doc);
+if (!nodes.cards.innerHTML.includes('data-fav="Skeleton" aria-pressed="true"')) process.exit(7);
+if (!nodes.cards.innerHTML.includes('data-fav="Pico" aria-pressed="false"')) process.exit(8);
+if (nodes.cards.innerHTML.includes("Agency")) process.exit(9);
+if (nodes["favorites-toggle"].textContent !== "只看收藏") process.exit(10);
+nodes["favorites-toggle"].listeners.click();
+if (nodes["favorites-toggle"].getAttribute("aria-pressed") !== "true") process.exit(11);
+if (!nodes.cards.innerHTML.includes("Skeleton")) process.exit(12);
+if (nodes.cards.innerHTML.includes("Pico")) process.exit(13);
+if (nodes.cards.innerHTML.includes("Bootstrap")) process.exit(14);
+nodes.cards.listeners.click({ target: { getAttribute(key) { return key === "data-fav" ? "Skeleton" : null; } } });
+const stored = JSON.parse(storage[gallery.FAVORITES_KEY]);
+if (stored.length !== 0) process.exit(15);
+if (nodes.empty.hidden !== false) process.exit(16);
+if (nodes.empty.textContent !== "还没有收藏。") process.exit(17);
+nodes["lang-toggle"].listeners.click();
+if (nodes.empty.textContent !== "No favorites yet.") process.exit(18);
+if (nodes["favorites-toggle"].textContent !== "Show all") process.exit(19);
+nodes.cards.listeners.click({ target: { getAttribute(key) { return key === "data-fav" ? "Pico" : null; } } });
+const again = JSON.parse(storage[gallery.FAVORITES_KEY]);
+if (again.length !== 1 || again[0] !== "Pico") process.exit(20);
+if (!nodes.cards.innerHTML.includes("Pico")) process.exit(21);
+if (nodes.cards.innerHTML.includes("Skeleton")) process.exit(22);
+if (!nodes.cards.innerHTML.includes(">Saved<")) process.exit(23);
+if (nodes.empty.hidden !== true) process.exit(24);
+nodes.cards.listeners.click({ target: { getAttribute() { return null; } } });
+if (JSON.parse(storage[gallery.FAVORITES_KEY]).join(",") !== "Pico") process.exit(25);
+
+const nodes2 = {};
+ids.forEach((id) => { nodes2[id] = element(); });
+const doc2 = {
+  location: { hash: "#css" },
+  documentElement: element(),
+  defaultView: doc.defaultView,
+  getElementById(id) { return nodes2[id]; },
+  createElement() { return element(); }
+};
+gallery.mount(doc2);
+if (!nodes2.cards.innerHTML.includes('data-fav="Pico" aria-pressed="true"')) process.exit(26);
+if (!nodes2.cards.innerHTML.includes('data-fav="Skeleton" aria-pressed="false"')) process.exit(27);
+if (nodes2["favorites-toggle"].getAttribute("aria-pressed") !== "false") process.exit(28);
+"""
+    subprocess.check_call(["node", "-e", script], cwd=ROOT)

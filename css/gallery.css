@@ -85,7 +85,7 @@ h1 {
 
 .actions { display: flex; gap: 8px; flex: none; }
 
-#filters button, #theme-toggle, #lang-toggle {
+#filters button, #theme-toggle, #lang-toggle, #favorites-toggle, .star {
   border: 1px solid var(--line);
   background: transparent;
   color: var(--ink);
@@ -94,7 +94,7 @@ h1 {
   cursor: pointer;
 }
 
-#filters button.on, #theme-toggle[aria-pressed="true"], #lang-toggle[aria-pressed="true"] {
+#filters button.on, #theme-toggle[aria-pressed="true"], #lang-toggle[aria-pressed="true"], #favorites-toggle[aria-pressed="true"], .star[aria-pressed="true"] {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--accent-ink);
@@ -123,6 +123,15 @@ h1 {
   gap: 12px;
   align-items: flex-start;
 }
+
+.marks {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex: none;
+}
+
+.star { font-size: 12px; padding: 2px 8px; }
 
 .card h2 { margin: 0; font-size: 18px; }
 
