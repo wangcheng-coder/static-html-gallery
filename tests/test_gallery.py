@@ -358,9 +358,95 @@ if (entered.prevented === true) process.exit(27);
     subprocess.check_call(["node", "-e", script], cwd=ROOT)
 
 
+def test_export_favorites_json():
+    script = r"""
+const gallery = require("./js/gallery.js");
+const exported = gallery.favoritesExport(["Skeleton", "missing", "Pico", "Skeleton"], gallery.PROJECTS);
+if (exported.version !== 1 || exported.favorites.length !== 2) process.exit(1);
+if (exported.favorites[0].name !== "Skeleton" || exported.favorites[1].name !== "Pico") process.exit(2);
+if (exported.favorites[0].tag !== "css" || exported.favorites[0].url.indexOf("github.com/dhg/Skeleton") < 0) process.exit(3);
+if (exported.favorites[0].badge !== "组件库") process.exit(4);
+const empty = gallery.favoritesExport([], gallery.PROJECTS);
+if (empty.version !== 1 || empty.favorites.length !== 0) process.exit(5);
+if (gallery.favoritesExport(null, null).favorites.length !== 0) process.exit(6);
+if (gallery.EXPORT_NAME !== "gallery-favorites.json") process.exit(7);
+
+function element() {
+  const attrs = {};
+  const node = {
+    attrs,
+    href: "",
+    download: "",
+    value: "",
+    hidden: true,
+    textContent: "",
+    innerHTML: "",
+    className: "",
+    children: [],
+    listeners: {},
+    clicked: false,
+    setAttribute(key, value) { attrs[key] = value; },
+    getAttribute(key) { return attrs[key]; },
+    addEventListener(type, fn) { node.listeners[type] = fn; },
+    appendChild(child) { node.children.push(child); },
+    querySelectorAll() { return node.children; },
+    click() { node.clicked = true; }
+  };
+  return node;
+}
+const ids = ["search", "filters", "cards", "empty", "count", "theme-toggle", "lang-toggle", "favorites-toggle", "sort-toggle", "share-filter", "share-note", "permalink", "kbd-hint", "export-favorites", "export-note", "eyebrow", "title", "lede", "search-label", "footer-link"];
+const nodes = {};
+ids.forEach((id) => { nodes[id] = element(); });
+const created = [];
+const storage = {};
+storage[gallery.FAVORITES_KEY] = JSON.stringify(["Skeleton", "missing"]);
+const blobs = [];
+const doc = {
+  location: { hash: "" },
+  documentElement: element(),
+  defaultView: {
+    localStorage: {
+      getItem(key) { return Object.prototype.hasOwnProperty.call(storage, key) ? storage[key] : null; },
+      setItem(key, value) { storage[key] = value; }
+    },
+    matchMedia() { return { matches: false }; },
+    Blob: function (parts, opts) { this.parts = parts; this.opts = opts; blobs.push(this); },
+    URL: {
+      createObjectURL() { return "blob:favorites"; },
+      revokeObjectURL(url) { storage.revoked = url; }
+    }
+  },
+  getElementById(id) { return nodes[id]; },
+  createElement() { const node = element(); created.push(node); return node; }
+};
+gallery.mount(doc);
+if (nodes["export-favorites"].textContent !== "导出收藏") process.exit(8);
+nodes["export-favorites"].listeners.click();
+const payload = JSON.parse(nodes["export-favorites"].getAttribute("data-export"));
+if (payload.favorites.length !== 1 || payload.favorites[0].name !== "Skeleton") process.exit(9);
+if (nodes["export-favorites"].getAttribute("data-filename") !== "gallery-favorites.json") process.exit(10);
+if (nodes["export-note"].hidden !== false) process.exit(11);
+if (nodes["export-note"].textContent !== "已导出 1 条收藏") process.exit(12);
+if (blobs.length !== 1 || blobs[0].opts.type !== "application/json") process.exit(13);
+if (blobs[0].parts[0] !== nodes["export-favorites"].getAttribute("data-export")) process.exit(14);
+const link = created[created.length - 1];
+if (link.download !== "gallery-favorites.json" || link.href !== "blob:favorites" || link.clicked !== true) process.exit(15);
+if (storage.revoked !== "blob:favorites") process.exit(16);
+nodes["lang-toggle"].listeners.click();
+if (nodes["export-favorites"].textContent !== "Export favorites") process.exit(17);
+if (nodes["export-note"].textContent !== "Exported 1 favorites") process.exit(18);
+nodes.cards.listeners.click({ target: { getAttribute(key) { return key === "data-fav" ? "Skeleton" : null; } } });
+nodes["export-favorites"].listeners.click();
+const none = JSON.parse(nodes["export-favorites"].getAttribute("data-export"));
+if (none.favorites.length !== 0) process.exit(19);
+if (nodes["export-note"].textContent !== "Exported 0 favorites") process.exit(20);
+"""
+    subprocess.check_call(["node", "-e", script], cwd=ROOT)
+
+
 def test_static_pages_load():
     html = (ROOT / "index.html").read_text(encoding="utf-8")
-    for marker in ('id="search"', 'id="filters"', 'id="theme-toggle"', 'id="lang-toggle"', 'id="favorites-toggle"', 'id="sort-toggle"', 'id="share-filter"', 'id="permalink"', 'id="kbd-hint"', 'id="cards"', 'src="js/gallery.js"', 'href="css/gallery.css"'):
+    for marker in ('id="search"', 'id="filters"', 'id="theme-toggle"', 'id="lang-toggle"', 'id="favorites-toggle"', 'id="sort-toggle"', 'id="share-filter"', 'id="export-favorites"', 'id="permalink"', 'id="kbd-hint"', 'id="cards"', 'src="js/gallery.js"', 'href="css/gallery.css"'):
         assert marker in html
     assert (ROOT / "css" / "gallery.css").stat().st_size > 0
 

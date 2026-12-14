@@ -423,6 +423,8 @@ const COPY = {
     count: function (shown, total) { return "显示 " + shown + " / " + total; },
     empty: "没有符合条件的项目。",
     share: "复制筛选链接",
+    exportFavorites: "导出收藏",
+    exported: function (count) { return "已导出 " + count + " 条收藏"; },
     kbd: "方向键移动，回车打开，F 收藏，/ 搜索",
     themeToDark: "深色",
     themeToLight: "浅色",
@@ -456,6 +458,8 @@ const COPY = {
     count: function (shown, total) { return "Showing " + shown + " / " + total; },
     empty: "No projects match.",
     share: "Copy filter link",
+    exportFavorites: "Export favorites",
+    exported: function (count) { return "Exported " + count + " favorites"; },
     kbd: "Arrow keys move, Enter opens, F saves, / searches",
     themeToDark: "Dark",
     themeToLight: "Light",
@@ -615,6 +619,34 @@ function selectedTag(hash) {
   return parseFilterHash(hash).tag;
 }
 
+const EXPORT_NAME = "gallery-favorites.json";
+
+function favoritesExport(names, projects) {
+  const source = Array.isArray(projects) ? projects : [];
+  const wanted = Array.isArray(names) ? names : [];
+  const rows = [];
+  const seen = {};
+  wanted.forEach(function (name) {
+    if (seen[name]) {
+      return;
+    }
+    const project = source.filter(function (item) { return item && item.name === name; })[0];
+    if (!project) {
+      return;
+    }
+    seen[name] = true;
+    rows.push({
+      name: project.name,
+      use: project.use,
+      look: project.look,
+      url: project.url,
+      tag: project.tag,
+      badge: project.badge
+    });
+  });
+  return { version: 1, favorites: rows };
+}
+
 function focusStep(current, delta, count) {
   const total = Number(count) || 0;
   if (total <= 0) {
@@ -702,6 +734,8 @@ function mount(doc) {
   const sortToggle = doc.getElementById("sort-toggle");
   const shareButton = doc.getElementById("share-filter");
   const shareNote = doc.getElementById("share-note");
+  const exportButton = doc.getElementById("export-favorites");
+  const exportNote = doc.getElementById("export-note");
   const permalink = doc.getElementById("permalink");
   const kbdHint = doc.getElementById("kbd-hint");
   const rootEl = doc.documentElement;
@@ -717,6 +751,7 @@ function mount(doc) {
   let shownNames = [];
   let activeIndex = -1;
   let activeName = "";
+  let exportedCount = null;
   try {
     favorites = parseFavorites(doc.defaultView.localStorage.getItem(FAVORITES_KEY));
   } catch (error) {
@@ -794,6 +829,13 @@ function mount(doc) {
     }
     if (shareButton) {
       shareButton.textContent = copy.share;
+    }
+    if (exportButton) {
+      exportButton.textContent = copy.exportFavorites;
+    }
+    if (exportNote && exportedCount !== null) {
+      exportNote.hidden = false;
+      exportNote.textContent = copy.exported(exportedCount);
     }
     if (kbdHint) {
       kbdHint.textContent = copy.kbd;
@@ -956,6 +998,36 @@ function mount(doc) {
     doc.location.hash = next;
   }
 
+  function exportFavorites() {
+    const payload = favoritesExport(favorites, PROJECTS);
+    const text = JSON.stringify(payload, null, 2);
+    exportedCount = payload.favorites.length;
+    if (exportButton) {
+      exportButton.setAttribute("data-export", text);
+      exportButton.setAttribute("data-filename", EXPORT_NAME);
+    }
+    const view = doc.defaultView;
+    if (view && typeof view.Blob === "function" && view.URL && typeof view.URL.createObjectURL === "function" && doc.createElement) {
+      try {
+        const blob = new view.Blob([text], { type: "application/json" });
+        const url = view.URL.createObjectURL(blob);
+        const link = doc.createElement("a");
+        link.href = url;
+        link.download = EXPORT_NAME;
+        if (link.click) {
+          link.click();
+        }
+        if (typeof view.URL.revokeObjectURL === "function") {
+          view.URL.revokeObjectURL(url);
+        }
+      } catch (error) {
+        /* 没有 Blob 时，导出内容仍留在按钮的 data-export 上。 */
+      }
+    }
+    render();
+    return text;
+  }
+
   function publishShare() {
     const url = shareUrl(doc.location, { tag: tag, query: query, favoritesOnly: favoritesOnly, sort: sortMode });
     if (shareNote) {
@@ -1011,6 +1083,11 @@ function mount(doc) {
   if (shareButton) {
     shareButton.addEventListener("click", function () {
       publishShare();
+    });
+  }
+  if (exportButton) {
+    exportButton.addEventListener("click", function () {
+      exportFavorites();
     });
   }
   if (toggle) {
@@ -1088,7 +1165,7 @@ function mount(doc) {
 }
 
 if (typeof module === "object" && module.exports) {
-  module.exports = { PROJECTS: PROJECTS, TAGS: TAGS, COPY: COPY, visible: visible, selectedTag: selectedTag, parseFilterHash: parseFilterHash, buildFilterHash: buildFilterHash, shareUrl: shareUrl, focusStep: focusStep, typingInField: typingInField, nextTheme: nextTheme, nextLang: nextLang, nextSort: nextSort, sortProjects: sortProjects, SORT_KEY: SORT_KEY, FAVORITES_KEY: FAVORITES_KEY, parseFavorites: parseFavorites, toggleFavorite: toggleFavorite, mount: mount };
+  module.exports = { PROJECTS: PROJECTS, TAGS: TAGS, COPY: COPY, visible: visible, selectedTag: selectedTag, parseFilterHash: parseFilterHash, buildFilterHash: buildFilterHash, shareUrl: shareUrl, focusStep: focusStep, typingInField: typingInField, favoritesExport: favoritesExport, EXPORT_NAME: EXPORT_NAME, nextTheme: nextTheme, nextLang: nextLang, nextSort: nextSort, sortProjects: sortProjects, SORT_KEY: SORT_KEY, FAVORITES_KEY: FAVORITES_KEY, parseFavorites: parseFavorites, toggleFavorite: toggleFavorite, mount: mount };
 }
 
 if (typeof document !== "undefined") {
