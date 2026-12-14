@@ -393,15 +393,62 @@ const PROJECTS = [
   }
 ];
 
-const TAGS = [
-  ["all", "全部"],
-  ["landing", "落地页"],
-  ["portfolio", "作品集"],
-  ["admin", "后台"],
-  ["motion", "动效"],
-  ["practice", "练习"],
-  ["css", "骨架"]
-];
+const TAGS = ["all", "landing", "portfolio", "admin", "motion", "practice", "css"];
+
+const COPY = {
+  zh: {
+    html: "zh-CN",
+    eyebrow: "静态画廊",
+    title: "好看的静态 HTML",
+    lede: "按用途筛选、搜索项目，切换深色背景或中英文界面。条目与各 Markdown 页一致，卡片链到原仓库。",
+    searchLabel: "搜索项目",
+    searchPlaceholder: "搜索项目、用途或地址",
+    filtersLabel: "按用途筛选",
+    tags: {
+      all: "全部",
+      landing: "落地页",
+      portfolio: "作品集",
+      admin: "后台",
+      motion: "动效",
+      practice: "练习",
+      css: "骨架"
+    },
+    count: function (shown, total) { return "显示 " + shown + " / " + total; },
+    empty: "没有符合条件的项目。",
+    themeToDark: "深色",
+    themeToLight: "浅色",
+    look: "先看 ",
+    footer: "返回目录说明"
+  },
+  en: {
+    html: "en",
+    eyebrow: "Static gallery",
+    title: "Static HTML gallery",
+    lede: "Filter by purpose, search projects, and switch the dark background or the interface language. Entries match the Markdown pages. Cards link to the original repositories.",
+    searchLabel: "Search projects",
+    searchPlaceholder: "Search projects, uses, or URLs",
+    filtersLabel: "Filter by purpose",
+    tags: {
+      all: "All",
+      landing: "Landing",
+      portfolio: "Portfolio",
+      admin: "Admin",
+      motion: "Motion",
+      practice: "Practice",
+      css: "Skeleton"
+    },
+    count: function (shown, total) { return "Showing " + shown + " / " + total; },
+    empty: "No projects match.",
+    themeToDark: "Dark",
+    themeToLight: "Light",
+    look: "Start with ",
+    footer: "Back to the index"
+  }
+};
+
+function nextLang(current) {
+  return current === "en" ? "zh" : "en";
+}
 
 function visible(project, query, tag) {
   if (tag && tag !== "all" && project.tag !== tag) {
@@ -419,8 +466,7 @@ function visible(project, query, tag) {
 
 function selectedTag(hash) {
   const value = String(hash || "").replace(/^#/, "");
-  const known = TAGS.map(function (item) { return item[0]; });
-  if (known.indexOf(value) >= 0 && value !== "all") {
+  if (TAGS.indexOf(value) >= 0 && value !== "all") {
     return value;
   }
   return "all";
@@ -455,17 +501,30 @@ function mount(doc) {
   const empty = doc.getElementById("empty");
   const count = doc.getElementById("count");
   const toggle = doc.getElementById("theme-toggle");
+  const langToggle = doc.getElementById("lang-toggle");
   const rootEl = doc.documentElement;
   let tag = selectedTag(doc.location && doc.location.hash);
   let query = "";
+  let lang = "zh";
+
+  function setText(id, value) {
+    const node = doc.getElementById(id);
+    if (node) {
+      node.textContent = value;
+    }
+  }
 
   function applyTheme(theme) {
-    rootEl.setAttribute("data-theme", theme);
-    const dark = theme === "dark";
-    toggle.setAttribute("aria-pressed", dark ? "true" : "false");
-    toggle.textContent = dark ? "浅色" : "深色";
+    const chosen = theme === "dark" ? "dark" : "light";
+    rootEl.setAttribute("data-theme", chosen);
+    const copy = COPY[lang];
+    if (toggle) {
+      const dark = chosen === "dark";
+      toggle.setAttribute("aria-pressed", dark ? "true" : "false");
+      toggle.textContent = dark ? copy.themeToLight : copy.themeToDark;
+    }
     try {
-      doc.defaultView.localStorage.setItem("gallery-theme", theme);
+      doc.defaultView.localStorage.setItem("gallery-theme", chosen);
     } catch (error) {
       /* 隐私模式可能拒绝写入，页面仍切换当前主题。 */
     }
@@ -486,15 +545,14 @@ function mount(doc) {
     return "light";
   }
 
-  TAGS.forEach(function (item) {
+  TAGS.forEach(function (key) {
     const button = doc.createElement("button");
     button.type = "button";
-    button.textContent = item[1];
-    button.setAttribute("data-tag", item[0]);
+    button.setAttribute("data-tag", key);
     button.addEventListener("click", function () {
-      tag = item[0];
+      tag = key;
       if (doc.location && doc.location.hash !== undefined) {
-        doc.location.hash = item[0] === "all" ? "" : item[0];
+        doc.location.hash = key === "all" ? "" : key;
       }
       render();
     });
@@ -502,16 +560,20 @@ function mount(doc) {
   });
 
   function render() {
+    const copy = COPY[lang];
     const shown = PROJECTS.filter(function (project) {
       return visible(project, query, tag);
     });
     filters.querySelectorAll("button").forEach(function (button) {
-      const on = button.getAttribute("data-tag") === tag;
+      const key = button.getAttribute("data-tag");
+      const on = key === tag;
+      button.textContent = copy.tags[key];
       button.className = on ? "on" : "";
       button.setAttribute("aria-pressed", on ? "true" : "false");
     });
-    count.textContent = "显示 " + shown.length + " / " + PROJECTS.length;
+    count.textContent = copy.count(shown.length, PROJECTS.length);
     empty.hidden = shown.length !== 0;
+    empty.textContent = copy.empty;
     cards.innerHTML = shown.map(function (project) {
       const kind = BADGE_CLASS[project.badge] || "template";
       return (
@@ -519,26 +581,76 @@ function mount(doc) {
         '<div class="card-top"><h2><a href="' + escapeHtml(project.url) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(project.name) + "</a></h2>" +
         '<span class="badge ' + kind + '">' + escapeHtml(project.badge) + "</span></div>" +
         "<p>" + escapeHtml(project.use) + "</p>" +
-        '<p class="look">先看 <code>' + escapeHtml(project.look) + "</code></p>" +
+        '<p class="look">' + escapeHtml(copy.look) + "<code>" + escapeHtml(project.look) + "</code></p>" +
         "</article>"
       );
     }).join("");
+  }
+
+  function applyLang(next) {
+    lang = next === "en" ? "en" : "zh";
+    const copy = COPY[lang];
+    rootEl.lang = copy.html;
+    setText("eyebrow", copy.eyebrow);
+    setText("title", copy.title);
+    setText("lede", copy.lede);
+    setText("search-label", copy.searchLabel);
+    setText("footer-link", copy.footer);
+    if (search) {
+      search.setAttribute("placeholder", copy.searchPlaceholder);
+    }
+    if (filters) {
+      filters.setAttribute("aria-label", copy.filtersLabel);
+    }
+    if (langToggle) {
+      langToggle.textContent = lang === "zh" ? "EN" : "中文";
+      langToggle.setAttribute("aria-pressed", lang === "en" ? "true" : "false");
+    }
+    const chosen = rootEl.getAttribute("data-theme") === "dark" ? "dark" : "light";
+    if (toggle) {
+      toggle.textContent = chosen === "dark" ? copy.themeToLight : copy.themeToDark;
+    }
+    try {
+      doc.defaultView.localStorage.setItem("gallery-lang", lang);
+    } catch (error) {
+      /* 隐私模式可能拒绝写入，当前页面仍使用刚选的语言。 */
+    }
+    render();
   }
 
   search.addEventListener("input", function () {
     query = search.value;
     render();
   });
-  toggle.addEventListener("click", function () {
-    const current = rootEl.getAttribute("data-theme") === "dark" ? "dark" : "light";
-    applyTheme(nextTheme(current));
-  });
+  if (toggle) {
+    toggle.addEventListener("click", function () {
+      const current = rootEl.getAttribute("data-theme") === "dark" ? "dark" : "light";
+      applyTheme(nextTheme(current));
+    });
+  }
+  if (langToggle) {
+    langToggle.addEventListener("click", function () {
+      applyLang(nextLang(lang));
+    });
+  }
   applyTheme(initialTheme());
-  render();
+  applyLang(initialLang());
+
+  function initialLang() {
+    try {
+      const saved = doc.defaultView.localStorage.getItem("gallery-lang");
+      if (saved === "en" || saved === "zh") {
+        return saved;
+      }
+    } catch (error) {
+      /* 读不到已保存的语言时，使用页面默认的中文。 */
+    }
+    return "zh";
+  }
 }
 
 if (typeof module === "object" && module.exports) {
-  module.exports = { PROJECTS: PROJECTS, TAGS: TAGS, visible: visible, selectedTag: selectedTag, nextTheme: nextTheme, mount: mount };
+  module.exports = { PROJECTS: PROJECTS, TAGS: TAGS, COPY: COPY, visible: visible, selectedTag: selectedTag, nextTheme: nextTheme, nextLang: nextLang, mount: mount };
 }
 
 if (typeof document !== "undefined") {

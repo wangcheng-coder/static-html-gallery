@@ -83,7 +83,9 @@ h1 {
 
 #filters { display: flex; flex-wrap: wrap; gap: 8px; }
 
-#filters button, #theme-toggle {
+.actions { display: flex; gap: 8px; flex: none; }
+
+#filters button, #theme-toggle, #lang-toggle {
   border: 1px solid var(--line);
   background: transparent;
   color: var(--ink);
@@ -92,7 +94,7 @@ h1 {
   cursor: pointer;
 }
 
-#filters button.on, #theme-toggle[aria-pressed="true"] {
+#filters button.on, #theme-toggle[aria-pressed="true"], #lang-toggle[aria-pressed="true"] {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--accent-ink);
@@ -172,5 +174,5 @@ code {
 @media (max-width: 640px) {
   .top { display: block; }
   h1 { font-size: 32px; }
-  #theme-toggle { margin-top: 8px; }
+  .actions { margin-top: 8px; }
 }

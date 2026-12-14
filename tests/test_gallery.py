@@ -79,6 +79,7 @@ if (none.length !== 0) process.exit(4);
 if (gallery.selectedTag("#admin") !== "admin") process.exit(5);
 if (gallery.selectedTag("#missing") !== "all") process.exit(6);
 if (gallery.nextTheme("light") !== "dark" || gallery.nextTheme("dark") !== "light") process.exit(7);
+if (gallery.nextLang("zh") !== "en" || gallery.nextLang("en") !== "zh") process.exit(15);
 const landing = gallery.PROJECTS.filter((item) => gallery.visible(item, "", "landing"));
 if (landing.length === 0 || landing.some((item) => item.tag !== "landing")) process.exit(8);
 
@@ -102,7 +103,7 @@ function element() {
   return node;
 }
 const nodes = {};
-["search", "filters", "cards", "empty", "count", "theme-toggle"].forEach((id) => {
+["search", "filters", "cards", "empty", "count", "theme-toggle", "lang-toggle", "eyebrow", "title", "lede", "search-label", "footer-link"].forEach((id) => {
   nodes[id] = element();
 });
 const storage = {};
@@ -129,13 +130,28 @@ if (storage["gallery-theme"] !== "dark") process.exit(13);
 nodes.search.value = "没有这个项目zzz";
 nodes.search.listeners.input();
 if (nodes.empty.hidden !== false) process.exit(14);
+nodes["lang-toggle"].listeners.click();
+if (doc.documentElement.lang !== "en") process.exit(16);
+if (storage["gallery-lang"] !== "en") process.exit(17);
+if (nodes.title.textContent !== "Static HTML gallery") process.exit(18);
+if (nodes.empty.textContent !== "No projects match.") process.exit(19);
+if (nodes.count.textContent.indexOf("Showing ") !== 0) process.exit(20);
+if (nodes.filters.children[0].textContent !== "All") process.exit(21);
+if (nodes["theme-toggle"].textContent !== "Light") process.exit(22);
+if (nodes.search.attrs.placeholder !== "Search projects, uses, or URLs") process.exit(23);
+nodes["lang-toggle"].listeners.click();
+if (doc.documentElement.lang !== "zh-CN") process.exit(24);
+if (storage["gallery-lang"] !== "zh") process.exit(25);
+if (nodes.title.textContent !== "好看的静态 HTML") process.exit(26);
+if (nodes["theme-toggle"].textContent !== "浅色") process.exit(27);
+if (nodes.filters.children[0].textContent !== "全部") process.exit(28);
 """
     subprocess.check_call(["node", "-e", script], cwd=ROOT)
 
 
 def test_static_pages_load():
     html = (ROOT / "index.html").read_text(encoding="utf-8")
-    for marker in ('id="search"', 'id="filters"', 'id="theme-toggle"', 'id="cards"', 'src="js/gallery.js"', 'href="css/gallery.css"'):
+    for marker in ('id="search"', 'id="filters"', 'id="theme-toggle"', 'id="lang-toggle"', 'id="cards"', 'src="js/gallery.js"', 'href="css/gallery.css"'):
         assert marker in html
     assert (ROOT / "css" / "gallery.css").stat().st_size > 0
 
