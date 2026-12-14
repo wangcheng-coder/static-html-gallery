@@ -1334,3 +1334,83 @@ if (nodes["copy-note"].textContent !== "Copied the link for Skeleton") process.e
 if (!nodes.cards.innerHTML.includes(">Copy link<")) process.exit(15);
 """
     subprocess.check_call(["node", "-e", script], cwd=ROOT)
+
+
+def test_shuffle_order_is_stable_until_sort():
+    html = (ROOT / "index.html").read_text(encoding="utf-8")
+    assert 'id="shuffle"' in html
+    script = r"""
+const gallery = require("./js/gallery.js");
+const catalog = gallery.PROJECTS.map((item) => item.name).join("|");
+const once = gallery.shuffleProjects(gallery.PROJECTS, 1).map((item) => item.name).join("|");
+const twice = gallery.shuffleProjects(gallery.PROJECTS, 1).map((item) => item.name).join("|");
+if (once === catalog) process.exit(1);
+if (once !== twice) process.exit(2);
+if (gallery.shuffleProjects(gallery.PROJECTS, 0).map((item) => item.name).join("|") !== catalog) process.exit(3);
+if (gallery.shuffleProjects(null, 1).length !== 0) process.exit(4);
+const other = gallery.shuffleProjects(gallery.PROJECTS, 2).map((item) => item.name).join("|");
+if (other === once) process.exit(5);
+
+function element() {
+  const attrs = {};
+  const node = {
+    attrs, value: "", hidden: true, textContent: "", innerHTML: "", className: "", children: [], listeners: {},
+    setAttribute(key, value) { attrs[key] = value; },
+    getAttribute(key) { return attrs[key]; },
+    addEventListener(type, fn) { node.listeners[type] = fn; },
+    appendChild(child) { node.children.push(child); },
+    querySelectorAll() { return node.children; }
+  };
+  return node;
+}
+function firstName(html) {
+  const match = String(html).match(/<h2><a [^>]*>([^<]+)<\/a><\/h2>/);
+  return match ? match[1] : "";
+}
+const landing = gallery.PROJECTS.filter((item) => item.tag === "landing");
+const ids = ["search", "filters", "cards", "empty", "count", "theme-toggle", "lang-toggle", "sort-toggle", "shuffle", "shuffle-note", "eyebrow", "title", "lede", "search-label", "footer-link"];
+const nodes = {};
+ids.forEach((id) => { nodes[id] = element(); });
+let unit = 0;
+const storage = {};
+const doc = {
+  location: { hash: "#landing" },
+  documentElement: element(),
+  defaultView: {
+    localStorage: {
+      getItem(key) { return Object.prototype.hasOwnProperty.call(storage, key) ? storage[key] : null; },
+      setItem(key, value) { storage[key] = value; }
+    },
+    matchMedia() { return { matches: false }; },
+    randomUnit() { return unit; }
+  },
+  getElementById(id) { return nodes[id]; },
+  createElement() { return element(); }
+};
+gallery.mount(doc);
+if (nodes.shuffle.textContent !== "打乱") process.exit(6);
+if (nodes.shuffle.getAttribute("aria-pressed") !== "false") process.exit(7);
+if (firstName(nodes.cards.innerHTML) !== landing[0].name) process.exit(8);
+nodes.shuffle.listeners.click();
+const shuffled = gallery.shuffleProjects(landing, 1);
+if (storage[gallery.SHUFFLE_KEY] !== "1") process.exit(9);
+if (firstName(nodes.cards.innerHTML) !== shuffled[0].name) process.exit(10);
+if (nodes["shuffle-note"].textContent !== "顺序已打乱") process.exit(11);
+if (nodes.shuffle.getAttribute("aria-pressed") !== "true") process.exit(12);
+unit = 0.5;
+nodes.shuffle.listeners.click();
+if (storage[gallery.SHUFFLE_KEY] === "1") process.exit(13);
+if (firstName(nodes.cards.innerHTML) === shuffled[0].name && landing.length > 1) process.exit(14);
+nodes["sort-toggle"].listeners.click();
+if (storage[gallery.SHUFFLE_KEY] !== "") process.exit(15);
+if (nodes.shuffle.getAttribute("aria-pressed") !== "false") process.exit(16);
+if (firstName(nodes.cards.innerHTML) !== landing[0].name) process.exit(17);
+nodes.search.value = "没有这个项目zzz";
+nodes.search.listeners.input();
+nodes.shuffle.listeners.click();
+if (nodes["shuffle-note"].textContent !== "当前没有可以打乱的卡片。") process.exit(18);
+nodes["lang-toggle"].listeners.click();
+if (nodes.shuffle.textContent !== "Shuffle") process.exit(19);
+if (nodes["shuffle-note"].textContent !== "Nothing to shuffle.") process.exit(20);
+"""
+    subprocess.check_call(["node", "-e", script], cwd=ROOT)
