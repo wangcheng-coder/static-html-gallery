@@ -671,7 +671,7 @@ function visible(project, query, tag) {
   if (!needle) {
     return true;
   }
-  const haystack = [project.name, project.use, project.look, project.url, project.badge, project.tag]
+  const haystack = [project.name, project.use, project.look, project.url, project.badge, englishBadge(project.badge), project.tag]
     .join("\n")
     .toLowerCase();
   return needle.split(/\s+/).every(function (term) { return haystack.indexOf(term) !== -1; });
@@ -1004,6 +1004,15 @@ const BADGE_CLASS = {
   "组件库": "kit"
 };
 
+const ENGLISH_BADGES = {
+  template: "Template", build: "Build required", list: "List", collection: "Collection",
+  snippet: "Snippet", motion: "Animation library", kit: "Component kit"
+};
+
+function englishBadge(badge) {
+  return ENGLISH_BADGES[BADGE_CLASS[badge]] || badge;
+}
+
 function mount(doc) {
   const search = doc.getElementById("search");
   const filters = doc.getElementById("filters");
@@ -1310,7 +1319,7 @@ function mount(doc) {
         '<div class="card-top"><h2><a href="' + escapeHtml(project.url) + '" data-open="' + escapeHtml(project.name) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(project.name) + "</a></h2>" +
         '<div class="marks"><button type="button" class="star" data-fav="' + escapeHtml(project.name) + '" aria-pressed="' + (saved ? "true" : "false") + '" aria-label="' + escapeHtml(starText + " " + project.name) + '">' + escapeHtml(starText) + "</button>" +
         '<button type="button" class="copy-link" data-copy="' + escapeHtml(project.name) + '">' + escapeHtml(copy.copyLink) + "</button>" +
-        '<span class="badge ' + kind + '">' + escapeHtml(project.badge) + "</span></div></div>" +
+        '<span class="badge ' + kind + '">' + escapeHtml(lang === "en" ? englishBadge(project.badge) : project.badge) + "</span></div></div>" +
         "<p>" + escapeHtml(project.use) + "</p>" +
         '<p class="look">' + escapeHtml(copy.look) + "<code>" + escapeHtml(project.look) + "</code></p>" +
         "</article>"
