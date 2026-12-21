@@ -393,6 +393,7 @@ const PROJECTS = [
   }
 ];
 
+const PROJECT_NAMES = new Set(PROJECTS.map((project) => project.name));
 const TAGS = ["all", "landing", "portfolio", "admin", "motion", "practice", "css"];
 const ARCHIVED = ["particles.js", "Blur Admin", "Gentelella 镜像维护版"];
 
@@ -564,7 +565,7 @@ function parseFavorites(raw) {
     if (typeof item !== "string" || seen[item]) {
       return;
     }
-    if (!PROJECTS.some(function (project) { return project.name === item; })) {
+    if (!PROJECT_NAMES.has(item)) {
       return;
     }
     seen[item] = true;
@@ -587,13 +588,13 @@ function rememberRecent(names, name) {
     if (seen[item]) {
       return;
     }
-    if (!PROJECTS.some(function (project) { return project.name === item; })) {
+    if (!PROJECT_NAMES.has(item)) {
       return;
     }
     seen[item] = true;
     known.push(item);
   });
-  if (!PROJECTS.some(function (project) { return project.name === name; })) {
+  if (!PROJECT_NAMES.has(name)) {
     return known.slice(0, RECENT_LIMIT);
   }
   return [name].concat(known.filter(function (item) { return item !== name; })).slice(0, RECENT_LIMIT);
@@ -601,7 +602,7 @@ function rememberRecent(names, name) {
 
 function toggleFavorite(names, name) {
   const current = Array.isArray(names) ? names.filter(function (item) { return typeof item === "string"; }) : [];
-  if (!PROJECTS.some(function (project) { return project.name === name; })) {
+  if (!PROJECT_NAMES.has(name)) {
     return current;
   }
   const index = current.indexOf(name);
@@ -770,7 +771,7 @@ function knownFavoriteNames(names) {
     if (typeof item !== "string" || seen[item]) {
       return;
     }
-    if (!PROJECTS.some(function (project) { return project.name === item; })) {
+    if (!PROJECT_NAMES.has(item)) {
       return;
     }
     seen[item] = true;
@@ -806,7 +807,7 @@ function favoritesImport(raw, currentNames) {
   let skipped = 0;
   rows.forEach(function (item) {
     const name = typeof item === "string" ? item : (item && typeof item.name === "string" ? item.name : "");
-    if (!name || base.seen[name] || !PROJECTS.some(function (project) { return project.name === name; })) {
+    if (!name || base.seen[name] || !PROJECT_NAMES.has(name)) {
       skipped += 1;
       return;
     }

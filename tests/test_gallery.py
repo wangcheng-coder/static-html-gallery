@@ -1651,3 +1651,20 @@ if (nodes["kbd-help-close"].textContent !== "Close") process.exit(18);
 if (nodes["kbd-help-list"].innerHTML.indexOf("Open or close this list") < 0) process.exit(19);
 """
     subprocess.check_call(["node", "-e", script], cwd=ROOT)
+
+
+def test_bulk_favorite_import_reuses_catalog_membership_index():
+    script = r"""
+const g = require('./js/gallery.js');
+const names = g.PROJECTS.map(p => p.name);
+let scans = 0;
+g.PROJECTS.some = function (...args) {
+  scans++;
+  return Array.prototype.some.apply(this, args);
+};
+const input = names.concat(names, ["not in catalog"]);
+const result = g.favoritesImport(JSON.stringify(input), []);
+if (!result.ok || result.added !== names.length || result.skipped !== names.length + 1) process.exit(1);
+if (JSON.stringify(result.names) !== JSON.stringify(names) || scans !== 0) process.exit(2);
+"""
+    subprocess.run(["node", "-e", script], cwd=ROOT, check=True)
