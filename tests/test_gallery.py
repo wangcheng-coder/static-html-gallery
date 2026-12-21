@@ -1520,7 +1520,7 @@ function element() {
     addEventListener(type, fn) { node.listeners[type] = fn; },
     appendChild(child) { node.children.push(child); },
     querySelectorAll() { return node.children; },
-    focus() { node.focused = true; },
+    focus() { node.focused = true; doc.activeElement = node; },
     blur() { node.focused = false; }
   };
   return node;
@@ -1560,7 +1560,13 @@ function press(key, target) {
 gallery.mount(doc);
 if (nodes["kbd-help"].hidden !== true) process.exit(1);
 if (nodes["kbd-help-toggle"].textContent !== "快捷键") process.exit(2);
+const trigger = element();
+trigger.focus();
 const opened = press("?");
+if (doc.activeElement !== nodes["kbd-help-close"]) process.exit(20);
+if (!press("Tab", nodes["kbd-help-close"]).prevented) process.exit(21);
+if (press("Enter", nodes["kbd-help-close"]).prevented) process.exit(22);
+if (press(" ", nodes["kbd-help-close"]).prevented) process.exit(23);
 if (opened.prevented !== true || nodes["kbd-help"].hidden !== false) process.exit(3);
 if (nodes["kbd-help-title"].textContent !== "快捷键") process.exit(4);
 if (nodes["kbd-help-list"].innerHTML.indexOf("打开或关闭这张表") < 0) process.exit(5);
@@ -1568,7 +1574,7 @@ if (nodes["kbd-help-toggle"].getAttribute("aria-expanded") !== "true") process.e
 const blocked = press("ArrowDown");
 if (blocked.prevented !== true || focusedName(nodes.cards.innerHTML) !== "") process.exit(7);
 press("Escape");
-if (nodes["kbd-help"].hidden !== true) process.exit(8);
+if (nodes["kbd-help"].hidden !== true || doc.activeElement !== trigger) process.exit(8);
 press("ArrowDown");
 if (focusedName(nodes.cards.innerHTML) !== landing[0].name) process.exit(9);
 press("?");
@@ -1580,7 +1586,7 @@ if (typed.prevented === true || nodes["kbd-help"].hidden !== true) process.exit(
 nodes["kbd-help-toggle"].listeners.click();
 if (nodes["kbd-help"].hidden !== false) process.exit(13);
 nodes["kbd-help-close"].listeners.click();
-if (nodes["kbd-help"].hidden !== true) process.exit(14);
+if (nodes["kbd-help"].hidden !== true || doc.activeElement !== nodes["kbd-help-toggle"]) process.exit(14);
 nodes["kbd-help-toggle"].listeners.click();
 nodes["kbd-help"].listeners.click({ target: nodes["kbd-help"] });
 if (nodes["kbd-help"].hidden !== true) process.exit(15);

@@ -1047,6 +1047,7 @@ function mount(doc) {
   let shuffleEmpty = false;
   let hideArchived = initialHideArchived();
   let helpOpen = false;
+  let helpOpener = null;
   let favoritesOnly = parsedHash.favoritesOnly;
   let favorites = [];
   let recent = [];
@@ -1381,40 +1382,49 @@ function mount(doc) {
     render();
   }
 
+  function setHelpOpen(open, opener) {
+    if (!helpBox || open === helpOpen) return;
+    if (open) {
+      helpOpener = opener && opener !== doc.body && typeof opener.focus === "function"
+        ? opener : helpToggle;
+    }
+    helpOpen = open;
+    helpBox.hidden = !open;
+    if (helpToggle) helpToggle.setAttribute("aria-expanded", String(open));
+    const target = open ? helpClose : helpOpener;
+    if (target && typeof target.focus === "function") target.focus();
+    if (!open) helpOpener = null;
+  }
+
   function onKey(event) {
     const key = event && event.key ? event.key : "";
     if (event && (event.ctrlKey || event.metaKey || event.altKey)) {
       return;
     }
+    if (helpOpen) {
+      if (key === "Escape" || key === "?") {
+        setHelpOpen(false);
+      } else if (key === "Tab") {
+        // The close button is currently the dialog's only focusable control.
+        if (helpClose && helpClose.focus) helpClose.focus();
+      } else if ((key === "Enter" || key === " ") && event.target === helpClose) {
+        return; // Keep native keyboard activation of the button.
+      } else if (!["ArrowDown", "ArrowUp", "Enter", "f", "F", "/"].includes(key)) {
+        return;
+      }
+      if (event.preventDefault) event.preventDefault();
+      return;
+    }
     if (typingInField(event && event.target)) {
       if (key === "Escape" && search && search.blur) {
         search.blur();
-        if (event.preventDefault) {
-          event.preventDefault();
-        }
+        if (event.preventDefault) event.preventDefault();
       }
       return;
     }
-    if (key === "?") {
-      helpOpen = !helpOpen;
-      if (event && event.preventDefault) {
-        event.preventDefault();
-      }
-      render();
-      return;
-    }
-    if (helpOpen && key === "Escape") {
-      helpOpen = false;
-      if (event && event.preventDefault) {
-        event.preventDefault();
-      }
-      render();
-      return;
-    }
-    if (helpOpen) {
-      if (event && event.preventDefault) {
-        event.preventDefault();
-      }
+    if (key === "?" && helpBox) {
+      setHelpOpen(true, doc.activeElement);
+      if (event.preventDefault) event.preventDefault();
       return;
     }
     if (key === "/") {
@@ -1774,21 +1784,18 @@ function mount(doc) {
   }
   if (helpToggle) {
     helpToggle.addEventListener("click", function () {
-      helpOpen = !helpOpen;
-      render();
+      setHelpOpen(!helpOpen, helpToggle);
     });
   }
   if (helpClose) {
     helpClose.addEventListener("click", function () {
-      helpOpen = false;
-      render();
+      setHelpOpen(false);
     });
   }
   if (helpBox) {
     helpBox.addEventListener("click", function (event) {
       if (event && event.target === helpBox) {
-        helpOpen = false;
-        render();
+        setHelpOpen(false);
       }
     });
   }
