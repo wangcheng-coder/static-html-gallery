@@ -239,6 +239,11 @@ if (nodes.empty.hidden !== false) process.exit(20);
 if (replaced[replaced.length - 1] !== "https://example.com/gallery/index.html#tag=css&q=%E6%B2%A1%E6%9C%89%E8%BF%99%E4%B8%AA%E9%A1%B9%E7%9B%AEzzz&fav=1&sort=catalog") process.exit(21);
 nodes["lang-toggle"].listeners.click();
 if (nodes["share-filter"].textContent !== "Copy filter link") process.exit(22);
+if (nodes["share-note"].textContent !== storage.copied) process.exit(24);
+doc.defaultView.navigator.clipboard = undefined;
+nodes["share-filter"].listeners.click();
+if (nodes["share-note"].attrs["data-copied"] !== "false") process.exit(25);
+if (nodes["share-note"].textContent !== "Copy this link manually: " + replaced[replaced.length - 1]) process.exit(26);
 if (nodes.permalink.textContent.indexOf("tag=css") !== 1 && nodes.permalink.textContent.indexOf("#tag=css") !== 0) process.exit(23);
 """
     subprocess.check_call(["node", "-e", script], cwd=ROOT)
@@ -1332,6 +1337,33 @@ if (storage[gallery.FAVORITES_KEY]) process.exit(13);
 nodes["lang-toggle"].listeners.click();
 if (nodes["copy-note"].textContent !== "Copied the link for Skeleton") process.exit(14);
 if (!nodes.cards.innerHTML.includes(">Copy link<")) process.exit(15);
+const copyClick = name => nodes.cards.listeners.click({ target: { getAttribute: key => key === "data-copy" ? name : null } });
+const fallback = (url) => "Copy this link manually: " + url;
+const clip = doc.defaultView.navigator;
+clip.clipboard = undefined;
+copyClick("Pico");
+if (nodes["copy-note"].textContent !== fallback(gallery.cardUrl("Pico"))) process.exit(20);
+clip.clipboard = { writeText() { throw new Error("blocked"); } };
+copyClick("Skeleton");
+if (nodes["copy-note"].textContent !== fallback(skeleton.url)) process.exit(21);
+(async function () {
+  let firstResolve, secondReject;
+  clip.clipboard.writeText = () => new Promise(r => { firstResolve = r; });
+  copyClick("Skeleton");
+  if (!nodes["copy-note"].hidden) process.exit(22);
+  clip.clipboard.writeText = () => new Promise((_r, reject) => { secondReject = reject; });
+  copyClick("Pico");
+  secondReject(new Error("not allowed"));
+  await Promise.resolve();
+  firstResolve();
+  await Promise.resolve();
+  if (nodes["copy-note"].textContent !== fallback(gallery.cardUrl("Pico"))) process.exit(23);
+  clip.clipboard.writeText = () => Promise.resolve();
+  copyClick("Skeleton");
+  await Promise.resolve();
+  if (nodes["copy-note"].textContent !== "Copied the link for Skeleton") process.exit(24);
+})().catch(e => { console.error(e); process.exit(25); });
+
 """
     subprocess.check_call(["node", "-e", script], cwd=ROOT)
 

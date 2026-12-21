@@ -463,6 +463,7 @@ const COPY = {
       ["Esc", "关闭这张表，或取消选中"]
     ],
     copyLink: "复制链接",
+    manualCopy: function (url) { return "无法自动复制，请手动复制：" + url; },
     copiedCard: function (name) { return "已复制 " + name + " 的链接"; },
     look: "先看 ",
     footer: "返回目录说明"
@@ -529,6 +530,7 @@ const COPY = {
       ["Esc", "Close this list, or clear the selection"]
     ],
     copyLink: "Copy link",
+    manualCopy: function (url) { return "Copy this link manually: " + url; },
     copiedCard: function (name) { return "Copied the link for " + name; },
     look: "Start with ",
     footer: "Back to the index"
@@ -1060,7 +1062,8 @@ function mount(doc) {
   let activeIndex = -1;
   let activeName = "";
   let exportedCount = null;
-  let copiedName = "";
+  let cardCopy = null;
+  let shareCopy = null;
   let importResult = null;
   try {
     favorites = parseFavorites(doc.defaultView.localStorage.getItem(FAVORITES_KEY));
@@ -1245,23 +1248,11 @@ function mount(doc) {
       }
     }
     const hash = buildFilterHash({ tag: tag, query: query, favoritesOnly: favoritesOnly, sort: sortMode });
-    const url = shareUrl(doc.location, { tag: tag, query: query, favoritesOnly: favoritesOnly, sort: sortMode });
     if (permalink) {
       permalink.textContent = hash || "#";
     }
     syncHash(hash);
-    if (shareNote && shareNote.getAttribute("data-copied") === "true") {
-      shareNote.textContent = url;
-    }
-    if (copyNote) {
-      if (copiedName) {
-        copyNote.hidden = false;
-        copyNote.textContent = copy.copiedCard(copiedName);
-      } else {
-        copyNote.hidden = true;
-        copyNote.textContent = "";
-      }
-    }
+    renderCopyNotes();
     if (favToggle) {
       favToggle.textContent = favoritesOnly ? copy.favoritesAll : copy.favoritesOnly;
       favToggle.setAttribute("aria-pressed", favoritesOnly ? "true" : "false");
@@ -1510,31 +1501,63 @@ function mount(doc) {
     return text;
   }
 
+  function renderCopyNotes() {
+    const copy = COPY[lang];
+    if (copyNote) {
+      copyNote.hidden = !cardCopy || cardCopy.ok === null;
+      copyNote.textContent = copyNote.hidden ? "" :
+        (cardCopy.ok ? copy.copiedCard(cardCopy.name) : copy.manualCopy(cardCopy.url));
+    }
+    if (shareNote) {
+      shareNote.hidden = !shareCopy || shareCopy.ok === null;
+      shareNote.setAttribute("data-copied", shareCopy && shareCopy.ok ? "true" : "false");
+      shareNote.textContent = shareNote.hidden ? "" :
+        (shareCopy.ok ? shareCopy.url : copy.manualCopy(shareCopy.url));
+    }
+  }
+
+  function writeLink(url, done) {
+    try {
+      const clipboard = doc.defaultView && doc.defaultView.navigator && doc.defaultView.navigator.clipboard;
+      if (!clipboard || typeof clipboard.writeText !== "function") {
+        done(false);
+        return;
+      }
+      const result = clipboard.writeText(url);
+      if (result && typeof result.then === "function") {
+        result.then(() => done(true), () => done(false));
+      } else {
+        done(true);
+      }
+    } catch (error) {
+      done(false);
+    }
+  }
+
   function publishCardLink(name) {
     const url = cardUrl(name);
-    if (!url) {
-      return "";
-    }
-    copiedName = name;
-    const clipboard = doc.defaultView && doc.defaultView.navigator && doc.defaultView.navigator.clipboard;
-    if (clipboard && clipboard.writeText) {
-      clipboard.writeText(url);
-    }
-    render();
+    if (!url) return "";
+    const attempt = { name, url, ok: null };
+    cardCopy = attempt;
+    renderCopyNotes();
+    writeLink(url, (ok) => {
+      if (cardCopy !== attempt) return;
+      attempt.ok = ok;
+      renderCopyNotes();
+    });
     return url;
   }
 
   function publishShare() {
     const url = shareUrl(doc.location, { tag: tag, query: query, favoritesOnly: favoritesOnly, sort: sortMode });
-    if (shareNote) {
-      shareNote.hidden = false;
-      shareNote.setAttribute("data-copied", "true");
-      shareNote.textContent = url;
-    }
-    const clipboard = doc.defaultView && doc.defaultView.navigator && doc.defaultView.navigator.clipboard;
-    if (clipboard && clipboard.writeText) {
-      clipboard.writeText(url);
-    }
+    const attempt = { url, ok: null };
+    shareCopy = attempt;
+    renderCopyNotes();
+    writeLink(url, (ok) => {
+      if (shareCopy !== attempt) return;
+      attempt.ok = ok;
+      renderCopyNotes();
+    });
     return url;
   }
 
