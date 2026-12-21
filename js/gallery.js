@@ -1445,11 +1445,12 @@ function mount(doc) {
       for (let node = event.target; node; node = node.parentNode) {
         if (["a", "button", "summary", "select"].includes(String(node.tagName || "").toLowerCase())) return;
       }
-      openFocused();
+      // Holding a shortcut is one action; arrow navigation still repeats.
+      if (!event.repeat) openFocused();
       return;
     }
     if (key === "f" || key === "F") {
-      favoriteFocused();
+      if (!event.repeat) favoriteFocused();
       return;
     }
     if (key === "Escape") {
