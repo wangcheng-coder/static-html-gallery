@@ -337,7 +337,17 @@ function press(key, target, extra) {
   doc.listeners.keydown(event);
   return event;
 }
-gallery.mount(doc);
+// Instrument only card-object lookups during initial rendering.
+const indexOf = Array.prototype.indexOf;
+let cardLookups = 0;
+Array.prototype.indexOf = function (needle, ...rest) {
+  if (needle && typeof needle === "object" && needle.url) cardLookups++;
+  return indexOf.call(this, needle, ...rest);
+};
+try { gallery.mount(doc); } finally { Array.prototype.indexOf = indexOf; }
+const renderedIds = [...nodes.cards.innerHTML.matchAll(/data-card="(\d+)"/g)].map(m => Number(m[1]));
+if (cardLookups || renderedIds.length !== landing.length ||
+    !renderedIds.every((id, i) => id === i)) throw Error("rendered card index");
 if (nodes["kbd-hint"].textContent !== "方向键移动，回车打开，F 收藏，/ 搜索") process.exit(9);
 if (focusedName(nodes.cards.innerHTML) !== "") process.exit(10);
 press("f");

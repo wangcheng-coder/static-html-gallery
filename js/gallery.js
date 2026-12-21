@@ -1129,11 +1129,12 @@ function mount(doc) {
 
   function render() {
     const copy = COPY[lang];
+    const favoriteSet = new Set(favorites);
     const matched = PROJECTS.filter(function (project) {
       if (hideArchived && isArchived(project)) {
         return false;
       }
-      if (favoritesOnly && favorites.indexOf(project.name) < 0) {
+      if (favoritesOnly && !favoriteSet.has(project.name)) {
         return false;
       }
       return visible(project, query, tag);
@@ -1297,15 +1298,15 @@ function mount(doc) {
     } else {
       empty.textContent = copy.empty;
     }
-    cards.innerHTML = shown.map(function (project) {
+    cards.innerHTML = shown.map(function (project, index) {
       const kind = BADGE_CLASS[project.badge] || "template";
-      const saved = favorites.indexOf(project.name) >= 0;
+      const saved = favoriteSet.has(project.name);
       const starText = saved ? copy.starOn : copy.starOff;
       const focused = project.name === activeName;
       const spot = project.name === spotlightName;
       const cardClass = "card" + (focused ? " kbd-on" : "") + (spot ? " spotlight" : "");
       return (
-        '<article class="' + cardClass + '" data-card="' + shown.indexOf(project) + '">' +
+        '<article class="' + cardClass + '" data-card="' + index + '">' +
         '<div class="card-top"><h2><a href="' + escapeHtml(project.url) + '" data-open="' + escapeHtml(project.name) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(project.name) + "</a></h2>" +
         '<div class="marks"><button type="button" class="star" data-fav="' + escapeHtml(project.name) + '" aria-pressed="' + (saved ? "true" : "false") + '" aria-label="' + escapeHtml(starText + " " + project.name) + '">' + escapeHtml(starText) + "</button>" +
         '<button type="button" class="copy-link" data-copy="' + escapeHtml(project.name) + '">' + escapeHtml(copy.copyLink) + "</button>" +
