@@ -1435,6 +1435,10 @@ function mount(doc) {
       return;
     }
     if (key === "Enter") {
+      // Tab focus may have moved away from the highlighted card.
+      for (let node = event.target; node; node = node.parentNode) {
+        if (["a", "button", "summary", "select"].includes(String(node.tagName || "").toLowerCase())) return;
+      }
       openFocused();
       return;
     }

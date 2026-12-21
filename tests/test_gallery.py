@@ -352,6 +352,10 @@ press("ArrowUp");
 if (focusedName(nodes.cards.innerHTML) !== first) process.exit(15);
 press("ArrowUp");
 if (focusedName(nodes.cards.innerHTML) !== last.name) process.exit(16);
+for (const tagName of ["BUTTON", "A", "SUMMARY", "SELECT"]) {
+  const native = press("Enter", {tagName: "SPAN", parentNode: {tagName}});
+  if (opened.length || native.prevented) throw new Error("Enter hijacked: " + tagName);
+}
 const entered = press("Enter");
 if (doc.defaultView.opened !== last.url) process.exit(17);
 if (opened[0] !== last.url) process.exit(18);
