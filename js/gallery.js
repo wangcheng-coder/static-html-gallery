@@ -835,16 +835,20 @@ function favoritesExport(names, projects) {
   const source = Array.isArray(projects) ? projects : [];
   const wanted = Array.isArray(names) ? names : [];
   const rows = [];
-  const seen = {};
+  const byName = new Map();
+  if (wanted.length) {
+    source.forEach(function (project) {
+      if (!project) return;
+      const name = project.name;
+      if (!byName.has(name)) byName.set(name, project);
+    });
+  }
   wanted.forEach(function (name) {
-    if (seen[name]) {
-      return;
-    }
-    const project = source.filter(function (item) { return item && item.name === name; })[0];
+    const project = byName.get(name);
     if (!project) {
       return;
     }
-    seen[name] = true;
+    byName.delete(name);
     rows.push({
       name: project.name,
       use: project.use,

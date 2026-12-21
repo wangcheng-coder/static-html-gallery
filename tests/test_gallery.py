@@ -1668,3 +1668,18 @@ if (!result.ok || result.added !== names.length || result.skipped !== names.leng
 if (JSON.stringify(result.names) !== JSON.stringify(names) || scans !== 0) process.exit(2);
 """
     subprocess.run(["node", "-e", script], cwd=ROOT, check=True)
+
+def test_export_indexes_catalog_once_and_preserves_first_match_and_order():
+    script = r"""
+const { favoritesExport } = require('./js/gallery.js');
+const assert = require('node:assert/strict');
+let reads = 0;
+const source = Array.from({length: 50}, (_, i) => ({
+  get name() { reads++; return 'item' + i; }, use: i
+}));
+source.push(null, {name:'item2', use:'duplicate'}, {name:'constructor', use:'special'});
+const result = favoritesExport(['item49', 'item2', 'item2', 'missing', 'constructor'], source);
+assert.deepEqual(result.favorites.map(x => x.use), [49, 2, 'special']);
+assert.ok(reads <= 60, 'catalog should be indexed once: ' + reads);
+"""
+    subprocess.run(["node", "-e", script], cwd=ROOT, check=True)
