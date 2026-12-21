@@ -673,7 +673,7 @@ function visible(project, query, tag) {
   const haystack = [project.name, project.use, project.look, project.url, project.badge, project.tag]
     .join("\n")
     .toLowerCase();
-  return haystack.indexOf(needle) !== -1;
+  return needle.split(/\s+/).every(function (term) { return haystack.indexOf(term) !== -1; });
 }
 
 function decodePart(value) {

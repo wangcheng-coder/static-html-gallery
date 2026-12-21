@@ -66,6 +66,18 @@ def test_catalog_matches_markdown_pages():
     assert any(item["name"] == "Skeleton" and item["badge"] == "组件库" for item in expected)
 
 
+def test_multiword_filter_matches_every_term_across_catalog_fields():
+    script = r"""
+const {PROJECTS, visible} = require('./js/gallery.js');
+const agency = PROJECTS.find(p => p.name === 'Agency');
+if (!visible(agency, 'LANDING  Agency', 'all')) process.exit(1);
+if (!visible(agency, 'agency\tlanding', 'landing')) process.exit(2);
+if (visible(agency, 'agency missing_xyz', 'all')) process.exit(3);
+if (visible(agency, 'agency landing', 'admin')) process.exit(4);
+"""
+    subprocess.run(["node", "-e", script], cwd=ROOT, check=True)
+
+
 def test_filter_helpers():
     script = r"""
 const gallery = require("./js/gallery.js");
