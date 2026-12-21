@@ -1389,7 +1389,7 @@ function mount(doc) {
 
   function onKey(event) {
     const key = event && event.key ? event.key : "";
-    if (event && (event.ctrlKey || event.metaKey || event.altKey)) {
+    if (event && (event.isComposing || event.keyCode === 229 || event.ctrlKey || event.metaKey || event.altKey)) {
       return;
     }
     if (helpOpen) {

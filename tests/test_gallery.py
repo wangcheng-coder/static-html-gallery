@@ -370,6 +370,10 @@ if (slash.prevented !== true || nodes.search.focused !== true) process.exit(22);
 const typed = press("ArrowDown", nodes.search);
 if (typed.prevented === true) process.exit(23);
 if (focusedName(nodes.cards.innerHTML) !== "") process.exit(24);
+for (const composing of [{isComposing:true}, {keyCode:229}]) {
+  const cancel = press("Escape", nodes.search, composing);
+  if (cancel.prevented || !nodes.search.focused) throw new Error("IME cancel blurred search");
+}
 const blur = press("Escape", nodes.search);
 if (blur.prevented !== true || nodes.search.focused !== false) process.exit(25);
 nodes["lang-toggle"].listeners.click();
